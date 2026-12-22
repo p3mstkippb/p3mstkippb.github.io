@@ -1,0 +1,182 @@
+// Daftar layanan P3M. Isi berkas ini harus SAMA dengan Formulir.gs di Google Apps Script:
+// website memakainya untuk menampilkan formulir, Apps Script memakainya untuk memeriksa kiriman.
+// Jenis isian: teks, email, hp, tanggal, pilih, panjang, berkas.
+
+const PRODI = ['Pendidikan Matematika', 'Pendidikan Bahasa dan Sastra Indonesia', 'Pendidikan Jasmani, Kesehatan, dan Rekreasi'];
+const PDF = '.pdf', NASKAH = '.pdf,.doc,.docx', BUKTI = '.pdf,.jpg,.jpeg,.png';
+
+const IDENTITAS = {
+  mahasiswa: [
+    { id: 'nama', label: 'Nama lengkap', jenis: 'teks' },
+    { id: 'nomor_induk', label: 'NIM', jenis: 'teks' },
+    { id: 'prodi', label: 'Program studi', jenis: 'pilih', pilihan: PRODI },
+    { id: 'semester', label: 'Semester', jenis: 'pilih', pilihan: ['1', '2', '3', '4', '5', '6', '7', '8', 'Di atas 8'] },
+    { id: 'email', label: 'Email', jenis: 'email' },
+    { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
+  ],
+  dosen: [
+    { id: 'nama', label: 'Nama lengkap dan gelar', jenis: 'teks' },
+    { id: 'nomor_induk', label: 'NIDN atau NUPTK', jenis: 'teks' },
+    { id: 'prodi', label: 'Program studi', jenis: 'pilih', pilihan: PRODI },
+    { id: 'email', label: 'Email', jenis: 'email' },
+    { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
+  ],
+};
+
+const KEGIATAN = [
+  { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
+  { id: 'lokasi', label: 'Lokasi atau mitra', jenis: 'teks' },
+  { id: 'mulai', label: 'Tanggal mulai', jenis: 'tanggal' },
+  { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
+  { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM atau NIDN.' },
+];
+
+const PENULIS = [
+  { id: 'peran', label: 'Peran Anda', jenis: 'pilih', pilihan: ['Penulis pertama', 'Penulis korespondensi', 'Penulis pertama dan korespondensi', 'Penulis anggota'] },
+  { id: 'penulis', label: 'Semua penulis', jenis: 'panjang', bantuan: 'Tulis sesuai urutan pada publikasi, satu nama per baris.' },
+];
+
+const FORMULIR = [
+  {
+    id: 'izin-penelitian', kode: 'IZN', untuk: 'mahasiswa', nama: 'Surat izin penelitian',
+    ringkas: 'Untuk skripsi, proyek mata kuliah, mini riset, joint research, dan hibah kompetitif nasional.',
+    siapkan: 'Surat pengantar ketua program studi dan proposal, keduanya PDF.',
+    surat: 'Surat Izin Penelitian',
+    isian: [
+      { id: 'keperluan', label: 'Keperluan penelitian', jenis: 'pilih', pilihan: ['Tugas akhir/skripsi', 'Proyek mata kuliah', 'Mini riset', 'Joint research', 'Hibah kompetitif nasional'] },
+      { id: 'judul', label: 'Judul penelitian', jenis: 'panjang' },
+      { id: 'lokasi', label: 'Tempat penelitian', jenis: 'teks', bantuan: 'Nama sekolah atau lembaga.' },
+      { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala SMP Negeri 1 Kotabaru.' },
+      { id: 'mulai', label: 'Tanggal mulai', jenis: 'tanggal' },
+      { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
+      { id: 'pembimbing', label: 'Dosen pembimbing atau pengampu', jenis: 'panjang' },
+      { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM.' },
+      { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF },
+      { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF },
+    ],
+  },
+  {
+    id: 'bebas-plagiasi', kode: 'PLG', untuk: 'mahasiswa', nama: 'Surat bebas plagiasi',
+    ringkas: 'Uji kemiripan naskah dan surat keterangan sebelum ujian skripsi.',
+    siapkan: 'Naskah skripsi dalam format Word atau PDF. Batas kemiripan 30%.',
+    surat: 'Surat Keterangan Bebas Plagiasi',
+    isian: [
+      { id: 'judul', label: 'Judul skripsi', jenis: 'panjang' },
+      { id: 'pembimbing', label: 'Pembimbing I dan II', jenis: 'panjang' },
+      { id: 'naskah', label: 'Naskah skripsi', jenis: 'berkas', terima: NASKAH },
+      { id: 'hasil_uji', label: 'Hasil uji kemiripan, jika sudah ada', jenis: 'berkas', terima: PDF, opsional: true },
+    ],
+  },
+  {
+    id: 'berkas-skripsi', kode: 'SKR', untuk: 'mahasiswa', nama: 'Pengumpulan berkas skripsi',
+    ringkas: 'Penyerahan berkas lengkap setelah skripsi disahkan.',
+    siapkan: 'Skripsi PDF dan Word, artikel IMRAD, Deklarasi Penggunaan AI, dan lembar pengesahan.',
+    surat: 'Bukti Pengumpulan Berkas Skripsi',
+    isian: [
+      { id: 'judul', label: 'Judul skripsi', jenis: 'panjang' },
+      { id: 'pembimbing', label: 'Pembimbing I dan II', jenis: 'panjang' },
+      { id: 'tanggal_ujian', label: 'Tanggal ujian skripsi', jenis: 'tanggal' },
+      { id: 'skripsi_pdf', label: 'Skripsi lengkap (PDF)', jenis: 'berkas', terima: PDF },
+      { id: 'skripsi_word', label: 'Skripsi lengkap (Word)', jenis: 'berkas', terima: '.doc,.docx' },
+      { id: 'pengesahan', label: 'Lembar pengesahan bertanda tangan', jenis: 'berkas', terima: BUKTI },
+      { id: 'artikel', label: 'Artikel IMRAD', jenis: 'berkas', terima: NASKAH },
+      { id: 'deklarasi_ai', label: 'Deklarasi Penggunaan AI', jenis: 'berkas', terima: BUKTI },
+    ],
+  },
+  {
+    id: 'tugas-pkm-mahasiswa', kode: 'TPM', untuk: 'mahasiswa', nama: 'Surat tugas PkM',
+    ringkas: 'Untuk mahasiswa yang mengikuti pengabdian kepada masyarakat.',
+    siapkan: 'Proposal atau undangan kegiatan, jika ada.',
+    surat: 'Surat Tugas PkM',
+    isian: [...KEGIATAN,
+      { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
+      { id: 'proposal', label: 'Proposal atau undangan kegiatan', jenis: 'berkas', terima: BUKTI, opsional: true }],
+  },
+  {
+    id: 'tugas-penelitian-dosen', kode: 'TPD', untuk: 'dosen', kelompok: 'Surat tugas', nama: 'Surat tugas penelitian',
+    ringkas: 'Untuk penelitian mandiri, kolaborasi, atau yang didanai hibah.',
+    siapkan: 'Proposal penelitian, jika ada.',
+    surat: 'Surat Tugas Penelitian',
+    isian: [...KEGIATAN,
+      { id: 'dana', label: 'Sumber dana', jenis: 'pilih', pilihan: ['Mandiri', 'Internal kampus', 'Hibah kementerian', 'Mitra atau lembaga lain'] },
+      { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF, opsional: true }],
+  },
+  {
+    id: 'tugas-pkm-dosen', kode: 'TKD', untuk: 'dosen', kelompok: 'Surat tugas', nama: 'Surat tugas PkM',
+    ringkas: 'Untuk kegiatan pengabdian kepada masyarakat.',
+    siapkan: 'Proposal atau undangan mitra, jika ada.',
+    surat: 'Surat Tugas PkM',
+    isian: [...KEGIATAN,
+      { id: 'dana', label: 'Sumber dana', jenis: 'pilih', pilihan: ['Mandiri', 'Internal kampus', 'Hibah kementerian', 'Mitra atau lembaga lain'] },
+      { id: 'proposal', label: 'Proposal atau undangan mitra', jenis: 'berkas', terima: BUKTI, opsional: true }],
+  },
+  {
+    id: 'klaim-artikel', kode: 'KAR', untuk: 'dosen', kelompok: 'Klaim publikasi', nama: 'Artikel jurnal',
+    ringkas: 'Jurnal nasional terakreditasi dan jurnal internasional.',
+    siapkan: 'Artikel PDF dan tautan terbitan.',
+    isian: [
+      { id: 'judul', label: 'Judul artikel', jenis: 'panjang' },
+      { id: 'jurnal', label: 'Nama jurnal', jenis: 'teks' },
+      { id: 'peringkat', label: 'Peringkat jurnal', jenis: 'pilih', pilihan: ['Sinta 1', 'Sinta 2', 'Sinta 3', 'Sinta 4', 'Sinta 5', 'Sinta 6', 'Internasional', 'Internasional bereputasi Q1', 'Internasional bereputasi Q2', 'Internasional bereputasi Q3', 'Internasional bereputasi Q4'] },
+      { id: 'terbitan', label: 'Volume, nomor, dan tahun', jenis: 'teks' },
+      { id: 'tautan', label: 'DOI atau tautan artikel', jenis: 'teks' },
+      ...PENULIS,
+      { id: 'artikel', label: 'Artikel terbit', jenis: 'berkas', terima: PDF },
+      { id: 'bukti', label: 'Bukti peringkat atau indeksasi', jenis: 'berkas', terima: BUKTI, opsional: true },
+    ],
+  },
+  {
+    id: 'klaim-hki', kode: 'KHK', untuk: 'dosen', kelompok: 'Klaim publikasi', nama: 'HKI dan paten',
+    ringkas: 'Hak cipta, paten, paten sederhana, merek, dan desain industri.',
+    siapkan: 'Sertifikat atau surat pencatatan.',
+    isian: [
+      { id: 'judul', label: 'Judul ciptaan atau invensi', jenis: 'panjang' },
+      { id: 'jenis', label: 'Jenis HKI', jenis: 'pilih', pilihan: ['Hak cipta', 'Paten', 'Paten sederhana', 'Merek', 'Desain industri'] },
+      { id: 'nomor', label: 'Nomor pencatatan atau pendaftaran', jenis: 'teks' },
+      { id: 'tanggal_terbit', label: 'Tanggal terbit', jenis: 'tanggal' },
+      { id: 'penulis', label: 'Semua pencipta atau inventor', jenis: 'panjang', bantuan: 'Satu nama per baris.' },
+      { id: 'bukti', label: 'Sertifikat', jenis: 'berkas', terima: BUKTI },
+    ],
+  },
+  {
+    id: 'klaim-buku', kode: 'KBK', untuk: 'dosen', kelompok: 'Klaim publikasi', nama: 'Penerbitan buku',
+    ringkas: 'Buku ajar, buku referensi, monograf, dan bab buku.',
+    siapkan: 'Sampul, halaman hak cipta, dan daftar isi dalam satu PDF.',
+    isian: [
+      { id: 'judul', label: 'Judul buku', jenis: 'panjang' },
+      { id: 'jenis', label: 'Jenis buku', jenis: 'pilih', pilihan: ['Buku ajar', 'Buku referensi', 'Monograf', 'Bab buku', 'Lainnya'] },
+      { id: 'penerbit', label: 'Penerbit dan tahun', jenis: 'teks' },
+      { id: 'nomor', label: 'ISBN', jenis: 'teks' },
+      ...PENULIS,
+      { id: 'bukti', label: 'Sampul, halaman hak cipta, dan daftar isi', jenis: 'berkas', terima: PDF },
+    ],
+  },
+  {
+    id: 'klaim-prosiding', kode: 'KPR', untuk: 'dosen', kelompok: 'Klaim publikasi', nama: 'Prosiding seminar',
+    ringkas: 'Makalah yang terbit dalam prosiding nasional atau internasional.',
+    siapkan: 'Makalah PDF dan sertifikat pemakalah.',
+    isian: [
+      { id: 'judul', label: 'Judul makalah', jenis: 'panjang' },
+      { id: 'seminar', label: 'Nama seminar dan penyelenggara', jenis: 'teks' },
+      { id: 'tingkat', label: 'Tingkat', jenis: 'pilih', pilihan: ['Nasional', 'Internasional', 'Internasional terindeks'] },
+      { id: 'tanggal_seminar', label: 'Tanggal seminar', jenis: 'tanggal' },
+      { id: 'tautan', label: 'Tautan prosiding', jenis: 'teks', opsional: true },
+      ...PENULIS,
+      { id: 'artikel', label: 'Makalah terbit', jenis: 'berkas', terima: PDF },
+      { id: 'bukti', label: 'Sertifikat pemakalah', jenis: 'berkas', terima: BUKTI },
+    ],
+  },
+  {
+    id: 'klaim-lain', kode: 'KLL', untuk: 'dosen', kelompok: 'Klaim publikasi', nama: 'Luaran lain',
+    ringkas: 'Artikel media massa, teknologi tepat guna, karya seni, dan luaran lainnya.',
+    siapkan: 'Bukti luaran dalam PDF atau gambar.',
+    isian: [
+      { id: 'judul', label: 'Judul atau nama luaran', jenis: 'panjang' },
+      { id: 'jenis', label: 'Jenis luaran', jenis: 'teks' },
+      { id: 'tanggal_terbit', label: 'Tanggal terbit', jenis: 'tanggal' },
+      { id: 'tautan', label: 'Tautan', jenis: 'teks', opsional: true },
+      { id: 'uraian', label: 'Uraian singkat', jenis: 'panjang' },
+      { id: 'bukti', label: 'Bukti luaran', jenis: 'berkas', terima: BUKTI },
+    ],
+  },
+];
