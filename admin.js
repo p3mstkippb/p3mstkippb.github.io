@@ -19,6 +19,7 @@ const kirimAdmin = data => CONTOH_AKTIF ? contohAdmin(data) : kirim({ ...data, t
 // Pengganti server selama website masih contoh. Perubahan hilang saat halaman dimuat ulang.
 async function contohAdmin(d) {
   if (d.aksi === 'admin-masuk') return { token: 'contoh' };
+  if (d.aksi === 'admin-survei') return CONTOH.survei;
   if (/permohonan|buka|proses/.test(d.aksi)) return contohPermohonan(d);
   const kunci = Object.keys(BAGIAN_ADMIN).find(k => BAGIAN_ADMIN[k].lembar === d.lembar);
   if (d.aksi === 'admin-simpan') d.baris ? CONTOH[kunci][d.baris - 1] = d.isi : CONTOH[kunci].push(d.isi);
@@ -45,7 +46,7 @@ function halamanAdmin() {
 }
 
 function ganti(wadah, ...anak) {
-  wadah.replaceChildren(...anak.flat().filter(Boolean));
+  wadah.replaceChildren(...anak.flat(Infinity).filter(Boolean));
   const judul = wadah.querySelector('h1');
   if (judul && wadah.isConnected) { scrollTo(0, 0); judul.focus({ preventScroll: true }); }
 }
@@ -77,16 +78,16 @@ function sesiHabis(wadah, g) {
 // Setelah masuk, kembali ke isian yang belum tersimpan atau ke bagian terakhir.
 function lanjutAdmin(wadah) {
   if (admin.draf) return tampilIsian(wadah, admin.draf);
-  return admin.bagian === 'permohonan' ? muatPermohonan(wadah) : muatAdmin(wadah);
+  return admin.bagian === 'permohonan' ? muatPermohonan(wadah) : admin.bagian === 'survei' ? muatSurvei(wadah) : muatAdmin(wadah);
 }
 
 const gagalMuat = (wadah, g, ulang) => ganti(wadah, kepala('Halaman admin'), kotakGalat(g),
   h('button', { type: 'button', style: 'margin-top:16px', onclick: ulang }, 'Coba lagi'));
 
 function tabAdmin(wadah) {
-  const nama = { permohonan: 'Permohonan', ...Object.fromEntries(Object.entries(BAGIAN_ADMIN).map(([k, v]) => [k, v.nama])) };
+  const nama = { permohonan: 'Permohonan', ...Object.fromEntries(Object.entries(BAGIAN_ADMIN).map(([k, v]) => [k, v.nama])), survei: 'Survei' };
   return h('div', { class: 'tab' }, Object.entries(nama).map(([k, v]) => h('button', { type: 'button', class: k === admin.bagian ? '' : 'kedua', 'aria-pressed': String(k === admin.bagian),
-    onclick: () => { admin.bagian = k; k !== 'permohonan' && admin.data ? tampilDaftar(wadah) : lanjutAdmin(wadah); } }, v)));
+    onclick: () => { admin.bagian = k; BAGIAN_ADMIN[k] && admin.data ? tampilDaftar(wadah) : lanjutAdmin(wadah); } }, v)));
 }
 
 const tombolKeluar = wadah => h('div', { class: 'jajar', style: 'margin-top:32px' }, h('button', { type: 'button', class: 'kedua', onclick: async () => {
@@ -107,13 +108,13 @@ async function muatAdmin(wadah) {
 function tampilDaftar(wadah, pesan) {
   const b = BAGIAN_ADMIN[admin.bagian];
   const daftar = [...admin.data[admin.bagian]].sort((x, y) => y.Tanggal.localeCompare(x.Tanggal));
-  const buka = x => tampilIsian(wadah, { bagian: admin.bagian, baris: x?.baris, judulLama: x?.Judul, isi: x || { Tampil: true } });
+  const buka = x => tampilIsian(wadah, { bagian: admin.bagian, baris: x?.baris, judulLama: x?.Judul, isi: x ? { ...x, Jenis: x.Jenis || 'Eksternal' } : { Tampil: true } });
   ganti(wadah, kepala('Halaman admin'),
     pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)),
     tabAdmin(wadah),
     h('div', { class: 'jajar', style: 'margin-bottom:24px' }, h('button', { type: 'button', onclick: () => buka() }, b.baru)),
     daftar.length ? h('ul', { class: 'daftar kelola' }, daftar.map(x => h('li', {},
-      h('div', {}, h('h3', {}, x.Judul), h('small', {}, [x.Tanggal && tanggal(x.Tanggal), x.Tampil ? 'Tampil' : 'Disembunyikan', x.Sematkan && 'Disematkan'].filter(Boolean).join(', '))),
+      h('div', {}, h('h3', {}, x.Judul), h('small', {}, [x.Tanggal && tanggal(x.Tanggal), admin.bagian === 'hibah' && (x.Jenis || 'Eksternal'), x.Tampil ? 'Tampil' : 'Disembunyikan', x.Sematkan && 'Disematkan'].filter(Boolean).join(', '))),
       h('button', { type: 'button', class: 'kedua', 'aria-label': 'Ubah ' + x.Judul, onclick: () => buka(x) }, 'Ubah')))) : h('p', {}, 'Belum ada isi.'),
     tombolKeluar(wadah));
 }
@@ -133,6 +134,7 @@ function tampilIsian(wadah, draf) {
     baris('Judul', 'Judul', h('input', { required: true, maxlength: 300 })),
     baris('Tanggal', 'Tanggal', h('input', { type: 'date', required: true })),
     hibah ? [
+      baris('Jenis', 'Jenis hibah', h('select', { required: true }, ['', 'Internal', 'Eksternal'].map(x => h('option', { value: x }, x || 'Pilih')))),
       baris('Penyelenggara', 'Penyelenggara', h('input', { maxlength: 300 })),
       baris('Untuk', 'Untuk', h('select', {}, ['', 'Dosen', 'Mahasiswa', 'Dosen dan mahasiswa'].map(x => h('option', { value: x }, x || 'Pilih')))),
       baris('Batas waktu', 'Batas waktu', h('input', { type: 'date' }), 'Boleh kosong.'),
@@ -296,4 +298,20 @@ function tampilRincian(wadah, r, pesan) {
       ...r.isian.map(x => [x.label, x.nilai ? (x.berkas ? tautanAman(x.nilai, 'Buka berkas') : x.nilai) : '-'])].filter(Boolean).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
     r.isian.some(x => x.berkas) && h('p', { class: 'bantuan' }, 'Berkas dan draf hanya terbuka jika peramban ini masuk dengan akun Google P3M.'),
     boleh.length && h('h2', { style: 'margin:32px auto 14px' }, 'Tindakan'), boleh.map(k => bagian[k]()), kabar);
+}
+
+// ---------- Survei ----------
+
+async function muatSurvei(wadah) {
+  wadah.replaceChildren(h('p', { role: 'status' }, 'Memuat hasil survei…'));
+  try {
+    const d = await kirimAdmin({ aksi: 'admin-survei' });
+    const maks = SURVEI.skala.length, angka = n => n.toFixed(2).replace('.', ',');
+    const semua = SURVEI.butir.reduce((j, b) => j + d.rata[b.id], 0) / SURVEI.butir.length;
+    ganti(wadah, kepala('Halaman admin'), tabAdmin(wadah),
+      d.jumlah ? [h('p', {}, `${d.jumlah} penilaian. Rata-rata keseluruhan ${angka(semua)} dari ${maks}.`),
+        h('dl', { class: 'rekap' }, SURVEI.butir.map(b => h('div', {}, h('dt', {}, b.unsur), h('dd', {}, h('span', { class: 'batang', 'aria-hidden': 'true' }, h('i', { style: `width:${d.rata[b.id] / maks * 100}%` })), angka(d.rata[b.id]))))),
+        d.saran.length > 0 && [h('h2', { style: 'margin:32px auto 14px' }, 'Saran terbaru'), h('ul', { class: 'daftar kelola' }, d.saran.map(x => h('li', {}, h('div', {}, h('p', {}, x.isi), h('small', {}, `${x.responden}, ${x.waktu}`)))))]]
+        : h('p', {}, 'Belum ada penilaian.'), tombolKeluar(wadah));
+  } catch (g) { if (!sesiHabis(wadah, g)) gagalMuat(wadah, g, () => muatSurvei(wadah)); }
 }

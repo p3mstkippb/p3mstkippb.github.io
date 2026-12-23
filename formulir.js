@@ -31,6 +31,9 @@ const KEGIATAN = [
   { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM atau NIDN.' },
 ];
 
+const KEPERLUAN_PENELITIAN = { id: 'keperluan', label: 'Keperluan penelitian', jenis: 'pilih', pilihan: ['Tugas akhir/skripsi', 'Proyek mata kuliah', 'Mini riset', 'Joint research', 'Hibah kompetitif nasional'] };
+const KEPERLUAN_KEGIATAN = { id: 'keperluan', label: 'Keperluan kegiatan', jenis: 'pilih', pilihan: ['Proyek mata kuliah', 'Volunteer', 'Hibah kompetitif'] };
+
 const PENULIS = [
   { id: 'peran', label: 'Peran Anda', jenis: 'pilih', pilihan: ['Penulis pertama', 'Penulis korespondensi', 'Penulis pertama dan korespondensi', 'Penulis anggota'] },
   { id: 'penulis', label: 'Semua penulis', jenis: 'panjang', bantuan: 'Tulis sesuai urutan pada publikasi, satu nama per baris.' },
@@ -38,12 +41,12 @@ const PENULIS = [
 
 const FORMULIR = [
   {
-    id: 'izin-penelitian', kode: 'IZN', untuk: 'mahasiswa', nama: 'Surat izin penelitian',
+    id: 'izin-penelitian', kode: 'IZN', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin penelitian',
     ringkas: 'Untuk skripsi, proyek mata kuliah, mini riset, joint research, dan hibah kompetitif nasional.',
-    siapkan: 'Surat pengantar ketua program studi dan proposal, keduanya PDF.',
+    siapkan: 'Proposal penelitian dalam PDF. Surat pengantar ketua program studi dilampirkan jika ada.',
     surat: 'Surat Izin Penelitian',
     isian: [
-      { id: 'keperluan', label: 'Keperluan penelitian', jenis: 'pilih', pilihan: ['Tugas akhir/skripsi', 'Proyek mata kuliah', 'Mini riset', 'Joint research', 'Hibah kompetitif nasional'] },
+      KEPERLUAN_PENELITIAN,
       { id: 'judul', label: 'Judul penelitian', jenis: 'panjang' },
       { id: 'lokasi', label: 'Tempat penelitian', jenis: 'teks', bantuan: 'Nama sekolah atau lembaga.' },
       { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala SMP Negeri 1 Kotabaru.' },
@@ -51,26 +54,62 @@ const FORMULIR = [
       { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
       { id: 'pembimbing', label: 'Dosen pembimbing atau pengampu', jenis: 'panjang' },
       { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM.' },
-      { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF },
+      { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF, opsional: true },
       { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF },
     ],
   },
   {
-    id: 'bebas-plagiasi', kode: 'PLG', untuk: 'mahasiswa', nama: 'Surat bebas plagiasi',
-    ringkas: 'Uji kemiripan naskah dan surat keterangan sebelum ujian skripsi.',
-    siapkan: 'Naskah skripsi dalam format Word atau PDF. Batas kemiripan 30%.',
+    id: 'izin-pkm', kode: 'IPM', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin PkM',
+    ringkas: 'Untuk meminta persetujuan mitra sebelum pengabdian kepada masyarakat dilaksanakan.',
+    siapkan: 'Proposal kegiatan dalam PDF. Surat pengantar ketua program studi dilampirkan jika ada.',
+    surat: 'Surat Izin PkM',
+    isian: [
+      KEPERLUAN_KEGIATAN,
+      { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
+      { id: 'lokasi', label: 'Lokasi atau mitra', jenis: 'teks', bantuan: 'Nama sekolah, desa, atau lembaga mitra.' },
+      { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala Desa.' },
+      { id: 'mulai', label: 'Tanggal mulai', jenis: 'tanggal' },
+      { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
+      { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
+      { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM.' },
+      { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF, opsional: true },
+      { id: 'proposal', label: 'Proposal kegiatan', jenis: 'berkas', terima: PDF },
+    ],
+  },
+  {
+    id: 'tugas-penelitian-mahasiswa', kode: 'TPN', untuk: 'mahasiswa', kelompok: 'Surat tugas', nama: 'Surat tugas penelitian',
+    ringkas: 'Untuk skripsi, proyek mata kuliah, mini riset, joint research, dan hibah kompetitif nasional.',
+    siapkan: 'Proposal penelitian, jika ada.',
+    surat: 'Surat Tugas Penelitian',
+    isian: [KEPERLUAN_PENELITIAN, ...KEGIATAN,
+      { id: 'pembimbing', label: 'Dosen pembimbing atau pengampu', jenis: 'panjang' },
+      { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF, opsional: true }],
+  },
+  {
+    id: 'tugas-pkm-mahasiswa', kode: 'TPM', untuk: 'mahasiswa', kelompok: 'Surat tugas', nama: 'Surat tugas PkM',
+    ringkas: 'Untuk proyek mata kuliah, volunteer, dan hibah kompetitif.',
+    siapkan: 'Proposal atau undangan kegiatan, jika ada.',
+    surat: 'Surat Tugas PkM',
+    isian: [KEPERLUAN_KEGIATAN, ...KEGIATAN,
+      { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
+      { id: 'proposal', label: 'Proposal atau undangan kegiatan', jenis: 'berkas', terima: BUKTI, opsional: true }],
+  },
+  {
+    id: 'bebas-plagiasi', kode: 'PLG', untuk: 'mahasiswa', kelompok: 'Skripsi', nama: 'Surat bebas plagiasi',
+    ringkas: 'Surat keterangan sebelum ujian skripsi, berdasarkan hasil uji kemiripan.',
+    siapkan: 'Naskah skripsi (Word atau PDF) dan hasil uji kemiripan (PDF). Batas kemiripan 30%.',
     surat: 'Surat Keterangan Bebas Plagiasi',
     isian: [
       { id: 'judul', label: 'Judul skripsi', jenis: 'panjang' },
       { id: 'pembimbing', label: 'Pembimbing I dan II', jenis: 'panjang' },
       { id: 'naskah', label: 'Naskah skripsi', jenis: 'berkas', terima: NASKAH },
-      { id: 'hasil_uji', label: 'Hasil uji kemiripan, jika sudah ada', jenis: 'berkas', terima: PDF, opsional: true },
+      { id: 'hasil_uji', label: 'Hasil uji kemiripan', jenis: 'berkas', terima: PDF },
     ],
   },
   {
-    id: 'berkas-skripsi', kode: 'SKR', untuk: 'mahasiswa', nama: 'Pengumpulan berkas skripsi',
+    id: 'berkas-skripsi', kode: 'SKR', untuk: 'mahasiswa', kelompok: 'Skripsi', nama: 'Pengumpulan berkas skripsi',
     ringkas: 'Penyerahan berkas lengkap setelah skripsi disahkan.',
-    siapkan: 'Skripsi PDF dan Word, artikel IMRAD, Deklarasi Penggunaan AI, dan lembar pengesahan.',
+    siapkan: 'Skripsi PDF dan Word, artikel IMRAD, dan lembar pengesahan. Deklarasi Penggunaan AI dilampirkan jika ada.',
     surat: 'Bukti Pengumpulan Berkas Skripsi',
     isian: [
       { id: 'judul', label: 'Judul skripsi', jenis: 'panjang' },
@@ -80,17 +119,8 @@ const FORMULIR = [
       { id: 'skripsi_word', label: 'Skripsi lengkap (Word)', jenis: 'berkas', terima: '.doc,.docx' },
       { id: 'pengesahan', label: 'Lembar pengesahan bertanda tangan', jenis: 'berkas', terima: BUKTI },
       { id: 'artikel', label: 'Artikel IMRAD', jenis: 'berkas', terima: NASKAH },
-      { id: 'deklarasi_ai', label: 'Deklarasi Penggunaan AI', jenis: 'berkas', terima: BUKTI },
+      { id: 'deklarasi_ai', label: 'Deklarasi Penggunaan AI', jenis: 'berkas', terima: BUKTI, opsional: true },
     ],
-  },
-  {
-    id: 'tugas-pkm-mahasiswa', kode: 'TPM', untuk: 'mahasiswa', nama: 'Surat tugas PkM',
-    ringkas: 'Untuk mahasiswa yang mengikuti pengabdian kepada masyarakat.',
-    siapkan: 'Proposal atau undangan kegiatan, jika ada.',
-    surat: 'Surat Tugas PkM',
-    isian: [...KEGIATAN,
-      { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
-      { id: 'proposal', label: 'Proposal atau undangan kegiatan', jenis: 'berkas', terima: BUKTI, opsional: true }],
   },
   {
     id: 'tugas-penelitian-dosen', kode: 'TPD', untuk: 'dosen', kelompok: 'Surat tugas', nama: 'Surat tugas penelitian',
@@ -154,13 +184,13 @@ const FORMULIR = [
   {
     id: 'klaim-prosiding', kode: 'KPR', untuk: 'dosen', kelompok: 'Klaim publikasi', nama: 'Prosiding seminar',
     ringkas: 'Makalah yang terbit dalam prosiding nasional atau internasional.',
-    siapkan: 'Makalah PDF dan sertifikat pemakalah.',
+    siapkan: 'Makalah PDF, tautan prosiding, dan sertifikat pemakalah.',
     isian: [
       { id: 'judul', label: 'Judul makalah', jenis: 'panjang' },
       { id: 'seminar', label: 'Nama seminar dan penyelenggara', jenis: 'teks' },
       { id: 'tingkat', label: 'Tingkat', jenis: 'pilih', pilihan: ['Nasional', 'Internasional', 'Internasional terindeks'] },
       { id: 'tanggal_seminar', label: 'Tanggal seminar', jenis: 'tanggal' },
-      { id: 'tautan', label: 'Tautan prosiding', jenis: 'teks', opsional: true },
+      { id: 'tautan', label: 'Tautan prosiding', jenis: 'teks' },
       ...PENULIS,
       { id: 'artikel', label: 'Makalah terbit', jenis: 'berkas', terima: PDF },
       { id: 'bukti', label: 'Sertifikat pemakalah', jenis: 'berkas', terima: BUKTI },
@@ -180,3 +210,17 @@ const FORMULIR = [
     ],
   },
 ];
+
+// Survei kepuasan: satu butir untuk tiap unsur pelayanan prima.
+const SURVEI = {
+  skala: ['Tidak puas', 'Kurang puas', 'Puas', 'Sangat puas'],
+  butir: [
+    { id: 'sikap', unsur: 'Sikap', tanya: 'Keramahan dan kesopanan petugas' },
+    { id: 'kemampuan', unsur: 'Kemampuan', tanya: 'Kemampuan petugas menjelaskan syarat dan menjawab pertanyaan' },
+    { id: 'penampilan', unsur: 'Penampilan', tanya: 'Kerapian petugas dan kemudahan memakai website' },
+    { id: 'perhatian', unsur: 'Perhatian', tanya: 'Perhatian petugas terhadap kebutuhan Anda' },
+    { id: 'tindakan', unsur: 'Tindakan', tanya: 'Kecepatan dan ketepatan pelayanan' },
+    { id: 'tanggung_jawab', unsur: 'Tanggung jawab', tanya: 'Penyelesaian permohonan atau kendala sampai tuntas' },
+  ],
+  responden: ['Mahasiswa', 'Dosen', 'Mitra atau umum'],
+};
