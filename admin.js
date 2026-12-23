@@ -20,6 +20,7 @@ const kirimAdmin = data => CONTOH_AKTIF ? contohAdmin(data) : kirim({ ...data, t
 async function contohAdmin(d) {
   if (d.aksi === 'admin-masuk') return { token: 'contoh' };
   if (d.aksi === 'admin-survei') return CONTOH.survei;
+  if (d.aksi === 'admin-jurnal') { CONTOH.jurnal = d.jurnal || CONTOH.jurnal; return { jurnal: CONTOH.jurnal, dibuka: CONTOH.jurnal }; }
   if (/permohonan|buka|proses/.test(d.aksi)) return contohPermohonan(d);
   const kunci = Object.keys(BAGIAN_ADMIN).find(k => BAGIAN_ADMIN[k].lembar === d.lembar);
   if (d.aksi === 'admin-simpan') d.baris ? CONTOH[kunci][d.baris - 1] = d.isi : CONTOH[kunci].push(d.isi);
@@ -33,8 +34,9 @@ function contohPermohonan(d) {
   if (d.aksi === 'admin-permohonan') return { permohonan: daftar.map(x => ({ ...x, nama: x.isian[0].nilai })) };
   const p = daftar.find(x => x.nomor === d.nomor);
   if (d.aksi === 'admin-buka') return { rincian: { ...p } };
-  if (d.tindakan === 'terima') Object.assign(p, { status: 'Diproses', catatan: '', nomorSurat: p.bersurat ? d.nomorSurat + '.04/STKIP-PB/XII/2026' : '' });
+  if (d.tindakan === 'terima') Object.assign(p, { status: 'Diproses', catatan: '', nomorSurat: p.bersurat ? '______.04/STKIP-PB/XII/2026' : '' });
   else Object.assign(p, { status: { perbaikan: 'Perlu perbaikan', tolak: 'Ditolak', selesai: 'Selesai' }[d.tindakan], catatan: d.catatan });
+  if (d.tindakan === 'selesai' && p.bersurat) p.nomorSurat = d.nomorSurat + p.nomorSurat.slice(p.nomorSurat.indexOf('.'));
   return { rincian: { ...p } };
 }
 
@@ -78,14 +80,14 @@ function sesiHabis(wadah, g) {
 // Setelah masuk, kembali ke isian yang belum tersimpan atau ke bagian terakhir.
 function lanjutAdmin(wadah) {
   if (admin.draf) return tampilIsian(wadah, admin.draf);
-  return admin.bagian === 'permohonan' ? muatPermohonan(wadah) : admin.bagian === 'survei' ? muatSurvei(wadah) : muatAdmin(wadah);
+  return admin.bagian === 'permohonan' ? muatPermohonan(wadah) : admin.bagian === 'survei' ? muatSurvei(wadah) : admin.bagian === 'jurnal' ? muatJurnal(wadah) : muatAdmin(wadah);
 }
 
 const gagalMuat = (wadah, g, ulang) => ganti(wadah, kepala('Halaman admin'), kotakGalat(g),
   h('button', { type: 'button', style: 'margin-top:16px', onclick: ulang }, 'Coba lagi'));
 
 function tabAdmin(wadah) {
-  const nama = { permohonan: 'Permohonan', ...Object.fromEntries(Object.entries(BAGIAN_ADMIN).map(([k, v]) => [k, v.nama])), survei: 'Survei' };
+  const nama = { permohonan: 'Permohonan', ...Object.fromEntries(Object.entries(BAGIAN_ADMIN).map(([k, v]) => [k, v.nama])), jurnal: 'Jurnal', survei: 'Survei' };
   return h('div', { class: 'tab' }, Object.entries(nama).map(([k, v]) => h('button', { type: 'button', class: k === admin.bagian ? '' : 'kedua', 'aria-pressed': String(k === admin.bagian),
     onclick: () => { admin.bagian = k; BAGIAN_ADMIN[k] && admin.data ? tampilDaftar(wadah) : lanjutAdmin(wadah); } }, v)));
 }
@@ -239,29 +241,33 @@ const tautanAman = (alamat, teks) => /^https:\/\//.test(alamat) ? h('a', { href:
 
 function tampilRincian(wadah, r, pesan) {
   const kabar = h('div', { 'aria-live': 'polite' });
+  const jurnal = r.untuk === 'jurnal';
   const boleh = {
-    'Masuk': ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': ['terima', 'tolak'],
-    'Diproses': r.bersurat ? ['selesai', 'terima', 'perbaikan', 'tolak'] : ['selesai', 'perbaikan', 'tolak'], 'Selesai': ['selesai'],
+    'Masuk': jurnal ? ['selesai', 'perbaikan', 'tolak'] : ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': [jurnal ? 'selesai' : 'terima', 'tolak'],
+    'Diproses': r.bersurat ? ['selesai', 'terima', 'perbaikan', 'tolak'] : ['selesai', 'perbaikan', 'tolak'], 'Selesai': jurnal ? [] : ['selesai'],
   }[r.status] || [];
 
   const bagian = {
-    terima: () => {
-      const nomor = r.bersurat && h('input', { id: 'nomor-surat', inputmode: 'numeric', pattern: '[0-9]{1,5}', required: true, maxlength: 5, title: 'Angka saja, misalnya 12' });
-      return kotak(r.nomorSurat ? 'Ganti nomor surat' : 'Berkas sudah benar', nomor && [h('label', { for: 'nomor-surat' }, 'Nomor surat'),
-        h('p', { class: 'bantuan' }, 'Angka saja, misalnya 12. Kode, bulan, dan tahun ditambahkan otomatis.' + (r.nomorSurat ? ' Draf surat akan dibuat ulang.' : '')), nomor],
-      r.bersurat ? 'Simpan nomor surat' : 'Terima berkas', () => ({ tindakan: 'terima', nomorSurat: nomor ? nomor.value : '' }), r.bersurat ? 'Nomor surat sudah diisi pada draf. Cetak, tanda tangani, lalu pindai suratnya.' : 'Berkas diterima.');
-    },
-    perbaikan: () => denganCatatan('perbaikan', 'Berkas perlu diperbaiki', 'Kembalikan ke pemohon', 'Sudah dikembalikan ke pemohon.'),
-    tolak: () => denganCatatan('tolak', 'Permohonan tidak dapat diproses', 'Tolak permohonan', 'Permohonan ditolak.'),
+    terima: () => kotak(r.status === 'Diproses' ? 'Buat ulang surat' : 'Berkas sudah benar',
+      h('p', {}, !r.bersurat ? 'Pastikan semua berkas sudah dibuka dan diperiksa.'
+        : r.status === 'Diproses' ? 'Surat dibuat lagi dari template dengan tanggal hari ini. Perubahan yang diketik di draf akan hilang.'
+        : 'Periksa berkas dan buka draf suratnya. Setelah diterima, pemohon dapat mencetak surat ini dengan nomor, tanda tangan, dan stempel yang masih kosong.'),
+      r.status === 'Diproses' ? 'Buat ulang surat' : 'Terima berkas', () => ({ tindakan: 'terima' }), r.bersurat ? 'Surat siap dicetak oleh pemohon.' : 'Berkas diterima.'),
+    perbaikan: () => denganCatatan('perbaikan', jurnal ? 'Data perlu diperbaiki' : 'Berkas perlu diperbaiki', 'Kembalikan ke pemohon', 'Sudah dikembalikan ke pemohon.'),
+    tolak: () => denganCatatan('tolak', jurnal ? 'Pendaftaran tidak diterima' : 'Permohonan tidak dapat diproses', jurnal ? 'Tolak pendaftaran' : 'Tolak permohonan', jurnal ? 'Pendaftaran ditolak.' : 'Permohonan ditolak.'),
     selesai: () => {
-      const file = h('input', { id: 'surat-terbit', type: 'file', accept: '.pdf', required: r.bersurat });
-      return kotak(r.status === 'Selesai' ? 'Ganti dokumen' : r.bersurat ? 'Surat sudah ditandatangani' : 'Selesaikan permohonan',
-        [h('label', { for: 'surat-terbit' }, r.bersurat ? 'Pindaian surat (PDF)' : 'Bukti untuk pemohon (PDF)', !r.bersurat && h('span', {}, ' (boleh kosong)')), file],
-        r.bersurat ? 'Kirim surat ke pemohon' : 'Tandai selesai', async () => {
+      if (jurnal) return kotak('Terima pendaftaran', h('p', {}, 'Pendaftar menerima email bahwa pendaftarannya diterima dan pengelola jurnal akan menghubunginya.'), 'Terima pendaftaran', () => ({ tindakan: 'selesai' }), 'Pendaftaran diterima.');
+      const file = h('input', { id: 'surat-terbit', type: 'file', accept: '.pdf' });
+      const angka = /^\d+(?=\.)/.exec(r.nomorSurat || '');
+      const nomor = r.bersurat && h('input', { id: 'nomor-surat', inputmode: 'numeric', pattern: '[0-9]{1,5}', required: true, maxlength: 5, title: 'Angka saja, misalnya 12', value: angka ? angka[0] : null });
+      return kotak(r.status === 'Selesai' ? 'Ubah hasil akhir' : r.bersurat ? 'Surat sudah ditandatangani' : 'Selesaikan permohonan',
+        [nomor && [h('label', { for: 'nomor-surat' }, 'Nomor surat'), h('p', { class: 'bantuan' }, 'Angka yang ditulis di surat, misalnya 12.'), nomor],
+          h('label', { for: 'surat-terbit', style: nomor ? 'margin-top:16px' : null }, r.bersurat ? 'Pindaian surat (PDF)' : 'Bukti untuk pemohon (PDF)', h('span', {}, ' (boleh kosong)')), file],
+        'Tandai selesai', async () => {
           const f = file.files[0];
           if (f && !f.name.toLowerCase().endsWith('.pdf')) throw { pesan: 'Dokumen harus PDF.' };
           if (f && (!f.size || f.size > BATAS_MB * MB)) throw { pesan: `Dokumen kosong atau lebih besar dari ${BATAS_MB} MB.` };
-          return { tindakan: 'selesai', catatan: '', lampiran: f ? { nama: f.name, data: await keBase64(f) } : undefined };
+          return { tindakan: 'selesai', catatan: '', nomorSurat: nomor ? nomor.value : '', lampiran: f ? { nama: f.name, data: await keBase64(f) } : undefined };
         }, 'Permohonan selesai.');
     },
   };
@@ -287,7 +293,7 @@ function tampilRincian(wadah, r, pesan) {
         kabar.replaceChildren(kotakGalat(g));
         semua.forEach(t => { t.disabled = false; });
       }
-    } }, h('div', { class: 'isian' }, isian || h('p', {}, 'Pastikan semua berkas sudah dibuka dan diperiksa.')), h('button', {}, tombol)));
+    } }, h('div', { class: 'isian' }, isian), h('button', {}, tombol)));
   }
 
   ganti(wadah, h('p', { class: 'meta' }, h('button', { type: 'button', class: 'polos', onclick: () => muatPermohonan(wadah) }, 'Kembali ke daftar')),
@@ -298,6 +304,39 @@ function tampilRincian(wadah, r, pesan) {
       ...r.isian.map(x => [x.label, x.nilai ? (x.berkas ? tautanAman(x.nilai, 'Buka berkas') : x.nilai) : '-'])].filter(Boolean).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
     r.isian.some(x => x.berkas) && h('p', { class: 'bantuan' }, 'Berkas dan draf hanya terbuka jika peramban ini masuk dengan akun Google P3M.'),
     boleh.length && h('h2', { style: 'margin:32px auto 14px' }, 'Tindakan'), boleh.map(k => bagian[k]()), kabar);
+}
+
+// ---------- Jurnal ----------
+
+async function muatJurnal(wadah) {
+  wadah.replaceChildren(h('p', { role: 'status' }, 'Memuat pengaturan jurnal…'));
+  try { tampilJurnal(wadah, (await kirimAdmin({ aksi: 'admin-jurnal' })).jurnal); }
+  catch (g) { if (!sesiHabis(wadah, g)) gagalMuat(wadah, g, () => muatJurnal(wadah)); }
+}
+
+function tampilJurnal(wadah, atur, pesan) {
+  const kontrol = {}, kabar = h('div', { 'aria-live': 'polite' }), simpan = h('button', {}, 'Simpan');
+  const bagian = JURNAL.map(j => {
+    const k = kontrol[j.id] = Object.fromEntries(PERAN_JURNAL.map(p => [p, h('input', { type: 'checkbox', checked: atur[j.id][p] })]));
+    k.batas = h('input', { type: 'date', id: 'batas-' + j.id, value: atur[j.id].batas });
+    return h('fieldset', {}, h('legend', {}, j.nama), PERAN_JURNAL.map(p => h('div', { class: 'isian' }, h('label', { class: 'centang' }, k[p], `Buka pendaftaran ${p.toLowerCase()}`))),
+      h('div', { class: 'isian' }, h('label', { for: 'batas-' + j.id }, 'Tutup otomatis setelah tanggal', h('span', {}, ' (boleh kosong)')), k.batas));
+  });
+  ganti(wadah, kepala('Halaman admin'), pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)), tabAdmin(wadah),
+    h('p', {}, 'Tombol daftar tampil di halaman Jurnal selama dicentang. Pendaftar yang masuk ada di bagian Permohonan.'),
+    h('form', { onsubmit: async e => {
+      e.preventDefault();
+      simpan.disabled = true; kabar.replaceChildren(h('p', { style: 'margin-top:16px' }, 'Menyimpan…'));
+      const jurnal = Object.fromEntries(Object.entries(kontrol).map(([id, k]) => [id, { ...Object.fromEntries(PERAN_JURNAL.map(p => [p, k[p].checked])), batas: k.batas.value }]));
+      try {
+        const d = await kirimAdmin({ aksi: 'admin-jurnal', jurnal });
+        if (info) info.jurnal = d.dibuka;
+        tampilJurnal(wadah, d.jurnal, 'Pengaturan jurnal sudah disimpan.');
+      } catch (g) {
+        if (sesiHabis(wadah, g)) return;
+        kabar.replaceChildren(kotakGalat(g)); simpan.disabled = false;
+      }
+    } }, bagian, simpan), kabar, tombolKeluar(wadah));
 }
 
 // ---------- Survei ----------

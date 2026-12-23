@@ -94,9 +94,19 @@ footer a { color: #fff; }
   .sampul img { width: min(62%, 260px); order: -1; }
   .layanan, .cari { grid-template-columns: 1fr; }
   .daftar a { grid-template-columns: 1fr; }
-  nav { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0; margin-inline: -5px; }
+  nav { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0; margin-inline: -5px; }
   nav a { padding: 0 5px; font-size: 13.5px; }
 }
+
+.jurnal { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px 40px; margin-top: 28px; }
+.jurnal > div { padding-top: 20px; border-top: 2px solid var(--maroon); }
+.jurnal h2 { margin-bottom: 8px; }
+.jurnal .jajar { margin: 16px 0 12px; }
+
+@media (max-width: 350px) { nav { grid-template-columns: repeat(3, auto); } }
+
+.langkah { margin: 12px 0 0; padding-left: 1.3em; }
+.langkah li { margin-top: 6px; }
 
 .tab { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px auto 24px; }
 .kelola li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }

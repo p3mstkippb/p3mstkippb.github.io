@@ -6,6 +6,7 @@ const CONTOH = {
     { Sematkan: false, Tanggal: '2026-12-15', Judul: 'Pendataan luaran publikasi dosen', Kategori: 'Publikasi', Isi: 'Dosen dapat mengajukan klaim artikel jurnal, HKI, buku, dan prosiding melalui halaman layanan dosen.', Tautan: '' },
     { Sematkan: false, Tanggal: '2026-12-10', Judul: 'Lokakarya penulisan proposal pengabdian', Kategori: 'Kegiatan', Isi: 'Lokakarya terbuka untuk dosen dan mahasiswa. Jadwal dan ruang akan diumumkan kemudian.', Tautan: '' },
   ],
+  jurnal: { penelitian: { Reviewer: true, Editor: true, batas: '2027-01-31' }, pkm: { Reviewer: false, Editor: false, batas: '' } },
   survei: {
     jumlah: 24, rata: { sikap: 3.71, kemampuan: 3.5, penampilan: 3.42, perhatian: 3.58, tindakan: 3.21, tanggung_jawab: 3.46 },
     saran: [{ waktu: '2026-12-22 10:15', responden: 'Mahasiswa', isi: 'Contoh saran dari pemohon.' }],

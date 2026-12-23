@@ -44,6 +44,7 @@ function terimaInfo(data) {
   const dengan = (awalan, daftar) => daftar.map(x => ({ ...x, alamat: awalan + siput(x.Judul) }));
   info = {
     pengumuman: dengan('p-', data.pengumuman).sort((a, b) => (b.Sematkan === true) - (a.Sematkan === true) || terbaru(a, b)),
+    jurnal: data.jurnal || info?.jurnal || {},
     hibah: dengan('h-', data.hibah).map(x => ({ ...x, Jenis: x.Jenis === 'Internal' ? 'Internal' : 'Eksternal' })).sort(terbaru),
   };
 }
@@ -81,6 +82,8 @@ const untuk = siapa => FORMULIR.filter(f => f.untuk === siapa);
 const halamanLayanan = (siapa, pengantar) => [h('section', { class: 'pita' }, kepala('Layanan ' + siapa, pengantar),
   [...new Set(untuk(siapa).map(f => f.kelompok))].map(k =>
     h('div', { class: 'kelompok' }, h('h2', {}, k), daftarLayanan(untuk(siapa).filter(f => f.kelompok === k)))))];
+
+const peranDibuka = j => PERAN_JURNAL.filter(p => info?.jurnal[j.id]?.[p]);
 
 const HIBAH = {
   Internal: 'Hibah yang dibuka oleh STKIP Paris Barantai sendiri.',
@@ -149,6 +152,12 @@ const HALAMAN = {
 
   dosen: () => halamanLayanan('dosen', 'Ajukan surat tugas atau klaim publikasi, lalu simpan nomor pendaftaran.'),
 
+  jurnal: () => [h('section', { class: 'pita' }, kepala('Jurnal', 'Jurnal ilmiah STKIP Paris Barantai.'),
+    h('div', { class: 'jurnal' }, JURNAL.map(j => h('div', {}, h('h2', {}, j.nama), h('p', {}, j.ringkas),
+      h('div', { class: 'jajar' }, h('a', { class: 'tombol', href: j.alamat, target: '_blank', rel: 'noopener' }, 'Buka ' + j.nama.replace('J', 'j')),
+        peranDibuka(j).map(p => h('a', { class: 'tombol kedua', href: `#daftar-${j.id}/${p}` }, 'Daftar sebagai ' + p.toLowerCase()))),
+      info && h('p', { class: 'bantuan' }, !peranDibuka(j).length ? 'Pendaftaran reviewer dan editor sedang ditutup.' : info.jurnal[j.id].batas && 'Pendaftaran dibuka sampai ' + tanggal(info.jurnal[j.id].batas) + '.')))))],
+
   survei: () => halamanSurvei(),
 
   admin: () => halamanAdmin(),
@@ -180,11 +189,15 @@ const HALAMAN = {
     };
     const cek = async e => {
       e.preventDefault();
-      if (CONTOH_AKTIF) { hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, 'Contoh hasil'), h('p', { class: 'nomor' }, 'Diproses'), h('p', {}, 'Surat izin penelitian. Catatan P3M akan tampil di sini.'))); return; }
+      if (CONTOH_AKTIF) {
+        const kabar = h('p', { class: 'bantuan', role: 'status' });
+        hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, 'Contoh hasil: surat izin penelitian'), siapDicetak(() => { kabar.textContent = 'Ini contoh, jadi suratnya tidak diunduh.'; }), kabar));
+        return;
+      }
       tombol.disabled = true; hasil.replaceChildren(h('p', {}, 'Memeriksa…'));
       try {
         const d = await pemohon('status');
-        hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, d.layanan), h('p', { class: 'nomor' }, d.status), h('p', {}, 'Dikirim ' + d.waktu + ' WITA'), d.catatan && h('p', {}, 'Catatan P3M: ' + d.catatan),
+        hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, d.layanan), !d.siapCetak && h('p', { class: 'nomor' }, d.status), h('p', {}, 'Dikirim ' + d.waktu + ' WITA'), d.siapCetak && siapDicetak(unduh), d.catatan && h('p', {}, 'Catatan P3M: ' + d.catatan),
           d.status === 'Perlu perbaikan' && h('button', { type: 'button', style: 'margin-top:16px', onclick: perbaiki }, 'Perbaiki permohonan'),
           d.adaSurat && h('button', { type: 'button', style: 'margin-top:16px', onclick: unduh }, 'Unduh dokumen'),
           d.status === 'Selesai' && h('p', { style: 'margin-top:16px' }, h('a', { href: '#survei' }, 'Nilai pelayanan kami'))));
@@ -193,9 +206,15 @@ const HALAMAN = {
     };
     return [h('section', { class: 'pita sempit' }, kepala('Cek status permohonan'),
       h('form', { onsubmit: cek }, h('div', { class: 'isian' }, h('label', { for: 'nomor' }, 'Nomor pendaftaran'), nomor),
-        h('div', { class: 'isian' }, h('label', { for: 'induk' }, 'NIM, NIDN, atau NUPTK'), induk), tombol), hasil)];
+        h('div', { class: 'isian' }, h('label', { for: 'induk' }, 'NIM, NIDN, NUPTK, atau NIP'), induk), tombol), hasil)];
   },
 };
+
+// Berkas sudah diterima P3M. Pemohon mencetak suratnya, lalu membawanya untuk dilengkapi.
+const siapDicetak = unduh => [h('p', { class: 'nomor' }, 'Surat siap dicetak'),
+  h('ol', { class: 'langkah' }, h('li', {}, 'Unduh surat, lalu cetak.'), h('li', {}, 'Bawa cetakannya ke P3M untuk diberi nomor, tanda tangan, dan stempel.'),
+    h('li', {}, 'P3M melayani Senin sampai Jumat, kecuali hari libur, pukul 08.30–11.45 dan 14.30–16.00 WITA.')),
+  h('button', { type: 'button', style: 'margin-top:16px', onclick: unduh }, 'Unduh surat')];
 
 function halamanSurvei() {
   const pilihan = (nama, daftar) => h('div', { class: 'pilihan' }, daftar.map(([nilai, teks]) =>
@@ -236,19 +255,21 @@ function halamanInfo(x) {
 
 // ---------- Formulir ----------
 
-// perbaikan: data dari server saat pemohon memperbaiki permohonan yang dikembalikan.
-function halamanFormulir(f, perbaikan) {
+// awal: isian yang sudah dipilihkan. perbaikan: data dari server saat pemohon memperbaiki permohonan yang dikembalikan.
+function halamanFormulir(f, perbaikan, awal = {}) {
   const sudahAda = x => perbaikan?.berkas.includes(x.id);
   const semua = [...IDENTITAS[f.untuk], ...f.isian];
   const kontrol = {}, pesan = {};
 
   function buatIsian(x) {
     const id = 'f-' + x.id;
-    const umum = { id, name: x.id, 'aria-describedby': id + '-pesan', onchange: () => periksa(x) };
+    const umum = { id, name: x.id, 'aria-describedby': id + '-pesan', onchange: () => periksa(x),
+      // Pesan galat dihapus saat diketik, supaya tombol tidak bergeser tepat ketika ditekan.
+      oninput: () => { if (kontrol[x.id].hasAttribute('aria-invalid')) periksa(x); } };
     kontrol[x.id] = x.jenis === 'pilih' ? h('select', umum, h('option', { value: '' }, 'Pilih'), x.pilihan.map(p => h('option', {}, p)))
       : x.jenis === 'panjang' ? h('textarea', { ...umum, maxlength: 3000 })
       : x.jenis === 'berkas' ? h('input', { ...umum, type: 'file', accept: x.terima })
-      : h('input', { ...umum, maxlength: 300, type: { email: 'email', hp: 'tel', tanggal: 'date' }[x.jenis] || 'text' });
+      : h('input', { ...umum, maxlength: 300, inputmode: x.jenis === 'persen' ? 'decimal' : null, type: { email: 'email', hp: 'tel', tanggal: 'date' }[x.jenis] || 'text' });
     pesan[x.id] = h('p', { class: 'salah', id: id + '-pesan' });
     const bantuan = x.bantuan || (x.jenis === 'berkas' && `${x.terima.replaceAll('.', '').toUpperCase().split(',').join(', ')}, paling besar ${BATAS_MB} MB.`);
     return h('div', { class: 'isian' }, h('label', { for: id }, x.label, (x.opsional || sudahAda(x)) && h('span', {}, sudahAda(x) ? ' (sudah ada, pilih hanya jika diganti)' : ' (boleh kosong)')), bantuan && h('p', { class: 'bantuan' }, bantuan), kontrol[x.id], pesan[x.id]);
@@ -259,6 +280,7 @@ function halamanFormulir(f, perbaikan) {
     let salah = '';
     if (!nilai) salah = x.opsional || sudahAda(x) ? '' : x.label + ' belum diisi.';
     else if (x.jenis === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nilai)) salah = 'Alamat email belum benar.';
+    else if (x.jenis === 'persen' && !(/^\d{1,3}([.,]\d{1,2})?$/.test(nilai) && parseFloat(nilai.replace(',', '.')) <= 100)) salah = 'Tulis angka saja, misalnya 18 atau 18,5.';
     else if (x.jenis === 'hp' && !/^\+?[0-9 \-]{9,20}$/.test(nilai)) salah = 'Nomor WhatsApp hanya berisi angka, misalnya 081234567890.';
     else if (x.id === 'selesai' && kontrol.mulai?.value > nilai) salah = 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
     else if (berkas && !x.terima.split(',').some(a => berkas.name.toLowerCase().endsWith(a))) salah = 'Format berkas tidak sesuai.';
@@ -273,11 +295,11 @@ function halamanFormulir(f, perbaikan) {
   const jebakan = h('input', { name: 'situs', tabindex: -1, autocomplete: 'off' });
   const setuju = h('input', { type: 'checkbox', id: 'setuju', 'aria-describedby': 'setuju-pesan' });
   const pesanSetuju = h('p', { class: 'salah', id: 'setuju-pesan' });
-  const tombol = h('button', {}, perbaikan ? 'Kirim perbaikan' : 'Kirim permohonan');
+  const tombol = h('button', {}, perbaikan ? 'Kirim perbaikan' : f.untuk === 'jurnal' ? 'Kirim pendaftaran' : 'Kirim permohonan');
   const kabar = h('div', { role: 'status', 'aria-live': 'polite' });
-  const bagian = (judul, daftar) => daftar.length && h('fieldset', {}, h('legend', {}, judul), daftar.map(buatIsian));
-  const teksKe = { diri: bagian('Data diri', IDENTITAS[f.untuk]), data: bagian('Data permohonan', f.isian.filter(x => x.jenis !== 'berkas')) };
-  if (perbaikan) Object.entries(perbaikan.isian).forEach(([k, v]) => { kontrol[k].value = v; });
+  const bagian = (judul, daftar) => daftar.length > 0 && h('fieldset', {}, h('legend', {}, judul), daftar.map(buatIsian));
+  const teksKe = { diri: bagian('Data diri', IDENTITAS[f.untuk]), data: bagian(f.untuk === 'jurnal' ? 'Data pendaftaran' : 'Data permohonan', f.isian.filter(x => x.jenis !== 'berkas')) };
+  Object.entries(perbaikan ? perbaikan.isian : awal).forEach(([k, v]) => { kontrol[k].value = v; });
   let sesi = null; // terisi setelah data tersimpan, supaya unggahan yang putus dapat dilanjutkan
 
   async function serahkan(e) {
@@ -328,14 +350,14 @@ function halamanFormulir(f, perbaikan) {
     } }, 'Salin nomor');
     const judul = h('h1', { tabindex: -1 }, contoh ? 'Contoh permohonan terkirim' : perbaikan ? 'Perbaikan terkirim' : 'Permohonan terkirim');
     isi.replaceChildren(h('section', { class: 'pita sempit' }, judul, h('div', { class: 'kotak' }, h('p', {}, 'Nomor pendaftaran'), h('p', { class: 'nomor' }, nomor),
-      h('p', {}, contoh ? 'Ini hanya contoh. Tidak ada data yang dikirim.' : 'Simpan nomor ini. Anda memerlukannya bersama NIM, NIDN, atau NUPTK untuk mengecek status.'),
+      h('p', {}, contoh ? 'Ini hanya contoh. Tidak ada data yang dikirim.' : 'Simpan nomor ini. Anda memerlukannya bersama NIM, NIDN, NUPTK, atau NIP untuk mengecek status.'),
       h('div', { class: 'jajar', style: 'margin-top:16px' }, salin, h('a', { class: 'tombol', href: '#status' }, 'Cek status'))),
       berkas.length > 0 && [h('h2', { style: 'margin-top:32px' }, contoh ? 'Contoh tanda berkas tersimpan' : 'Berkas sudah tersimpan'), h('ul', { class: 'berkas' }, berkas.map(tandaTersimpan))]));
     scrollTo(0, 0); judul.focus();
   }
 
   return [h('section', { class: 'pita sempit' },
-    h('p', { class: 'meta' }, h('a', { href: '#' + f.untuk }, 'Layanan ' + f.untuk)),
+    h('p', { class: 'meta' }, h('a', { href: '#' + f.untuk }, f.untuk === 'jurnal' ? 'Jurnal' : 'Layanan ' + f.untuk)),
     kepala((perbaikan ? 'Perbaiki: ' : '') + (f.kelompok === 'Klaim publikasi' ? 'Klaim ' : '') + f.nama, perbaikan ? 'Nomor pendaftaran ' + perbaikan.nomor : f.ringkas),
     perbaikan && h('div', { class: 'kotak galat' }, h('p', {}, h('strong', {}, 'Catatan P3M: '), perbaikan.catatan)),
     h('p', { style: 'margin-top:12px' }, h('strong', {}, 'Siapkan: '), f.siapkan),
@@ -344,6 +366,14 @@ function halamanFormulir(f, perbaikan) {
       h('div', { class: 'jebakan', 'aria-hidden': 'true' }, jebakan),
       h('div', { class: 'isian' }, h('label', { class: 'centang' }, setuju, 'Data yang saya isi benar, dan P3M boleh menyimpannya untuk memproses permohonan ini.'), pesanSetuju),
       tombol, kabar))];
+}
+
+// Alamatnya #daftar-penelitian/Reviewer, dari tombol di halaman Jurnal.
+function halamanDaftarJurnal(f, peran) {
+  const dibuka = peranDibuka({ id: f.jurnal });
+  if (dibuka.length) return halamanFormulir(f, null, { peran: dibuka.includes(peran) ? peran : '' });
+  return [h('section', { class: 'pita sempit' }, !info && !galatInfo ? h('p', { role: 'status' }, 'Memuat informasi…')
+    : [kepala('Pendaftaran sedang ditutup', 'Pembukaan berikutnya akan tampil di halaman Jurnal.'), h('div', { class: 'jajar', style: 'margin-top:20px' }, h('a', { class: 'tombol', href: '#jurnal' }, 'Halaman Jurnal'))])];
 }
 
 // Tanda centang berdenyut untuk berkas yang sudah dipastikan tersimpan oleh server.
@@ -362,12 +392,12 @@ function keBase64(file) {
 
 // Formulir, survei, cek status, dan halaman admin tidak digambar ulang, supaya isian yang sedang diketik tidak hilang.
 function gambarUlang() {
-  const alamat = location.hash.slice(1);
-  if (!FORMULIR.some(f => f.id === alamat) && !['status', 'admin', 'survei'].includes(alamat)) tampilkan();
+  const alamat = location.hash.slice(1).split('/')[0];
+  if (!(FORMULIR.some(f => f.id === alamat) && isi.querySelector('form')) && !['status', 'admin', 'survei'].includes(alamat)) tampilkan();
 }
 
 function tampilkan(pindah) {
-  const alamat = location.hash.slice(1) || 'beranda';
+  const [alamat, ...pilihan] = (location.hash.slice(1) || 'beranda').split('/');
   if (alamat === 'isi') return;
   const f = FORMULIR.find(x => x.id === alamat);
   const x = info && [...info.pengumuman, ...info.hibah].find(y => y.alamat === alamat);
@@ -375,6 +405,7 @@ function tampilkan(pindah) {
   const bagian = f ? f.untuk : x ? (alamat[0] === 'h' ? 'hibah' : 'pengumuman') : alamat.replace(/^hibah-.*/, 'hibah');
   adaIsian = false;
   isi.replaceChildren(...(HALAMAN[alamat] ? HALAMAN[alamat]()
+    : f?.untuk === 'jurnal' ? halamanDaftarJurnal(f, ...pilihan)
     : f ? halamanFormulir(f)
     : x ? halamanInfo(x)
     : [h('section', { class: 'pita sempit' }, berita && !info && !galatInfo ? h('p', { role: 'status' }, 'Memuat informasi…')

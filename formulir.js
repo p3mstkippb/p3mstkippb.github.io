@@ -1,6 +1,6 @@
 // Daftar layanan P3M. Isi berkas ini harus SAMA dengan Formulir.gs di Google Apps Script:
 // website memakainya untuk menampilkan formulir, Apps Script memakainya untuk memeriksa kiriman.
-// Jenis isian: teks, email, hp, tanggal, pilih, panjang, berkas.
+// Jenis isian: teks, email, hp, tanggal, persen, pilih, panjang, berkas.
 
 const PRODI = ['Pendidikan Matematika', 'Pendidikan Bahasa dan Sastra Indonesia', 'Pendidikan Jasmani, Kesehatan, dan Rekreasi'];
 const PDF = '.pdf', NASKAH = '.pdf,.doc,.docx', BUKTI = '.pdf,.jpg,.jpeg,.png';
@@ -21,7 +21,28 @@ const IDENTITAS = {
     { id: 'email', label: 'Email', jenis: 'email' },
     { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
   ],
+  jurnal: [
+    { id: 'nama', label: 'Nama lengkap dan gelar', jenis: 'teks' },
+    { id: 'nomor_induk', label: 'NIDN, NUPTK, atau NIP', jenis: 'teks' },
+    { id: 'instansi', label: 'Asal instansi', jenis: 'teks' },
+    { id: 'email', label: 'Email', jenis: 'email' },
+    { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
+  ],
 };
+
+// Pendaftaran reviewer dan editor dibuka atau ditutup admin lewat halaman admin website.
+const JURNAL = [
+  { id: 'penelitian', nama: 'Jurnal penelitian', ringkas: 'Cendekia: Jurnal Ilmiah Pendidikan. Terbit setiap Maret dan September.', alamat: 'https://ejurnal.stkip-pb.ac.id/index.php/cendekia' },
+  { id: 'pkm', nama: 'Jurnal PkM', ringkas: 'Jurnal untuk hasil pengabdian kepada masyarakat.', alamat: 'http://bamegajournal.stkippb.com/jpkm/index' },
+];
+const PERAN_JURNAL = ['Reviewer', 'Editor'];
+const PERAN = { id: 'peran', label: 'Mendaftar sebagai', jenis: 'pilih', pilihan: PERAN_JURNAL };
+const AKUN_ILMIAH = [
+  { id: 'sinta', label: 'Akun SINTA', jenis: 'teks', bantuan: 'Tautan profil atau ID SINTA.' },
+  { id: 'scholar', label: 'Akun Google Scholar', jenis: 'teks', bantuan: 'Tautan profil Google Scholar.' },
+  { id: 'scopus', label: 'ID Scopus', jenis: 'teks', opsional: true },
+  { id: 'orcid', label: 'ORCID', jenis: 'teks', opsional: true, bantuan: 'Misalnya 0000-0000-0000-0000.' },
+];
 
 const KEGIATAN = [
   { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
@@ -102,6 +123,9 @@ const FORMULIR = [
     isian: [
       { id: 'judul', label: 'Judul skripsi', jenis: 'panjang' },
       { id: 'pembimbing', label: 'Pembimbing I dan II', jenis: 'panjang' },
+      { id: 'perangkat', label: 'Perangkat uji', jenis: 'teks', bantuan: 'Nama aplikasi pemeriksa kemiripan, misalnya Turnitin.' },
+      { id: 'tanggal_uji', label: 'Tanggal uji', jenis: 'tanggal' },
+      { id: 'persentase', label: 'Persentase kemiripan', jenis: 'persen', bantuan: 'Angka saja, sesuai hasil uji, misalnya 18.' },
       { id: 'naskah', label: 'Naskah skripsi', jenis: 'berkas', terima: NASKAH },
       { id: 'hasil_uji', label: 'Hasil uji kemiripan', jenis: 'berkas', terima: PDF },
     ],
@@ -208,6 +232,25 @@ const FORMULIR = [
       { id: 'uraian', label: 'Uraian singkat', jenis: 'panjang' },
       { id: 'bukti', label: 'Bukti luaran', jenis: 'berkas', terima: BUKTI },
     ],
+  },
+  {
+    id: 'daftar-penelitian', kode: 'JCN', untuk: 'jurnal', jurnal: 'penelitian', kelompok: 'Pendaftaran', nama: 'Reviewer dan editor Cendekia',
+    ringkas: 'Pendaftaran untuk Cendekia: Jurnal Ilmiah Pendidikan.',
+    siapkan: 'Akun SINTA dan Google Scholar. ID Scopus dan ORCID diisi jika ada.',
+    isian: [
+      PERAN,
+      { id: 'kepakaran', label: 'Bidang kepakaran', jenis: 'pilih', pilihan: ['Inovasi pembelajaran', 'Pedagogik dan ilmu pendidikan', 'Pengembangan kurikulum', 'Kebijakan dan manajemen pendidikan', 'Evaluasi pendidikan', 'Teknologi pendidikan', 'Pendidikan matematika', 'Pendidikan bahasa dan sastra Indonesia', 'Pendidikan bahasa Inggris', 'Pendidikan jasmani dan olahraga', 'Pendidikan IPA', 'Pendidikan IPS', 'Pendidikan dasar dan anak usia dini', 'Bidang pendidikan lain'] },
+      { id: 'rincian', label: 'Rincian kepakaran', jenis: 'teks', opsional: true, bantuan: 'Misalnya literasi numerasi, asesmen, atau English for Specific Purposes.' },
+    ].concat(AKUN_ILMIAH),
+  },
+  {
+    id: 'daftar-pkm', kode: 'JPK', untuk: 'jurnal', jurnal: 'pkm', kelompok: 'Pendaftaran', nama: 'Reviewer dan editor Jurnal PkM',
+    ringkas: 'Pendaftaran untuk jurnal pengabdian kepada masyarakat.',
+    siapkan: 'Akun SINTA dan Google Scholar. ID Scopus dan ORCID diisi jika ada.',
+    isian: [
+      PERAN,
+      { id: 'kepakaran', label: 'Bidang kepakaran', jenis: 'teks' },
+    ].concat(AKUN_ILMIAH),
   },
 ];
 
