@@ -118,9 +118,13 @@ const HALAMAN = {
       h('div', { class: 'kepala' }, h('h2', {}, 'Pengumuman terbaru'), h('a', { href: '#pengumuman' }, 'Semua pengumuman')),
       daftarInfo(info?.pengumuman.slice(0, 4), 'Belum ada pengumuman.')),
     h('section', { class: 'pita' },
+      h('div', { class: 'kepala' }, h('h2', {}, 'SOP layanan')), daftarSop()),
+    h('section', { class: 'pita' },
       h('div', { class: 'kepala' }, h('h2', {}, 'Info hibah'), h('a', { href: '#hibah' }, 'Semua info hibah')),
       daftarInfo(info?.hibah.slice(0, 3).map(x => ({ ...x, Untuk: [x.Jenis, x.Untuk].filter(Boolean).join(', ') })), 'Belum ada info hibah.')),
   ],
+
+  sop: () => [h('section', { class: 'pita' }, kepala('SOP layanan', 'Alur setiap layanan P3M, dari pengajuan sampai selesai.'), h('div', { style: 'margin-top:28px' }, daftarSop()))],
 
   pengumuman: () => {
     const wadah = h('div');
@@ -168,7 +172,7 @@ const HALAMAN = {
     const tombol = h('button', {}, 'Cek status');
     const hasil = h('div', { role: 'status' });
     const gagal = g => hasil.replaceChildren(h('div', { class: 'kotak galat' }, h('p', {}, pesanGalat(g))));
-    const pemohon = aksi => kirim({ aksi, nomor: nomor.value, nomor_induk: induk.value });
+    const pemohon = (aksi, lain) => kirim({ aksi, nomor: nomor.value, nomor_induk: induk.value, ...lain });
     const perbaiki = async e => {
       e.target.disabled = true;
       try {
@@ -197,6 +201,7 @@ const HALAMAN = {
       tombol.disabled = true; hasil.replaceChildren(h('p', {}, 'Memeriksa…'));
       try {
         const d = await pemohon('status');
+        if (d.klaim) { hasil.replaceChildren(h('div', { class: 'kotak' }, statusKlaim({ ...d, perbaiki, unduh }, pemohon, cek))); tombol.disabled = false; return; }
         hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, d.layanan), !d.siapCetak && h('p', { class: 'nomor' }, d.status), h('p', {}, 'Dikirim ' + d.waktu + ' WITA'), d.siapCetak && siapDicetak(unduh), d.catatan && h('p', {}, 'Catatan P3M: ' + d.catatan),
           d.status === 'Perlu perbaikan' && h('button', { type: 'button', style: 'margin-top:16px', onclick: perbaiki }, 'Perbaiki permohonan'),
           d.adaSurat && h('button', { type: 'button', style: 'margin-top:16px', onclick: unduh }, 'Unduh dokumen'),
@@ -215,6 +220,40 @@ const siapDicetak = unduh => [h('p', { class: 'nomor' }, 'Surat siap dicetak'),
   h('ol', { class: 'langkah' }, h('li', {}, 'Unduh surat, lalu cetak.'), h('li', {}, 'Bawa cetakannya ke P3M untuk diberi nomor, tanda tangan, dan stempel.'),
     h('li', {}, 'P3M melayani Senin sampai Jumat, kecuali hari libur, pukul 08.30–11.45 dan 14.30–16.00 WITA.')),
   h('button', { type: 'button', style: 'margin-top:16px', onclick: unduh }, 'Unduh surat')];
+
+const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
+
+// Klaim publikasi: setelah disetujui, dosen melihat besaran insentif dan mengirim rekening atau datang ke P3M.
+function statusKlaim(d, pemohon, muatUlang) {
+  const { insentif, cara, rekening } = d.klaim;
+  const judul = { Diproses: 'Sedang divalidasi P3M', 'Menunggu pimpinan': 'Menunggu persetujuan pimpinan', Disetujui: 'Klaim diterima' }[d.status] || d.status;
+  return [h('p', {}, d.layanan), h('p', { class: 'nomor' }, judul), h('p', {}, 'Dikirim ' + d.waktu + ' WITA'),
+    d.catatan && h('p', {}, (d.status === 'Ditolak' ? 'Alasan: ' : 'Catatan P3M: ') + d.catatan),
+    d.status === 'Diproses' && h('p', {}, 'Berkas Anda sudah sesuai. Hasil validasinya dikirim lewat email.'),
+    d.status === 'Menunggu pimpinan' && h('p', {}, 'P3M sudah menerima klaim Anda. Sekarang klaim direviu pimpinan STKIP Paris Barantai. Hasilnya dikirim lewat email.'),
+    insentif && h('p', { style: 'margin-top:12px' }, 'Insentif: ', h('strong', {}, rupiah(insentif)), `, ${cara.toLowerCase()}.`),
+    d.status === 'Disetujui' && (cara === 'Tunai'
+      ? h('p', {}, 'Silakan datang ke P3M untuk menerimanya, Senin sampai Jumat, kecuali hari libur, pukul 08.30–11.45 dan 14.30–16.00 WITA.')
+      : formulirRekening(rekening, pemohon, muatUlang)),
+    d.status === 'Perlu perbaikan' && h('button', { type: 'button', style: 'margin-top:16px', onclick: d.perbaiki }, 'Perbaiki permohonan'),
+    d.adaSurat && h('button', { type: 'button', style: 'margin-top:16px', onclick: d.unduh }, 'Unduh bukti'),
+    d.status === 'Selesai' && h('p', { style: 'margin-top:16px' }, h('a', { href: '#survei' }, 'Nilai pelayanan kami'))];
+}
+
+function formulirRekening(rekening, pemohon, selesai) {
+  const medan = (id, label, lain) => [h('label', { for: id }, label), h('input', { id, required: true, maxlength: 100, autocomplete: 'off', ...lain })];
+  const bank = medan('bank', 'Nama bank'), nomor = medan('nomor-rekening', 'Nomor rekening', { inputmode: 'numeric' }), pemilik = medan('pemilik', 'Nama pemilik rekening');
+  const kabar = h('div', { role: 'status' }), tombol = h('button', {}, 'Kirim rekening');
+  return [h('p', { style: 'margin-top:12px' }, rekening ? `Rekening sudah diterima: ${rekening}. P3M akan mentransfer insentifnya. Isi lagi hanya jika ada yang salah.` : 'Kirim rekening untuk menerima transfer insentif.'),
+    h('form', { style: 'margin-top:16px', onsubmit: async e => {
+      e.preventDefault();
+      tombol.disabled = true; kabar.replaceChildren(h('p', { style: 'margin-top:12px' }, 'Menyimpan…'));
+      try {
+        await pemohon('rekening', { bank: bank[1].value, rekening: nomor[1].value, pemilik: pemilik[1].value });
+        await selesai(e);
+      } catch (g) { kabar.replaceChildren(h('div', { class: 'kotak galat' }, h('p', {}, pesanGalat(g)))); tombol.disabled = false; }
+    } }, [bank, nomor, pemilik].map(m => h('div', { class: 'isian' }, m)), tombol), kabar];
+}
 
 function halamanSurvei() {
   const pilihan = (nama, daftar) => h('div', { class: 'pilihan' }, daftar.map(([nilai, teks]) =>
@@ -360,7 +399,7 @@ function halamanFormulir(f, perbaikan, awal = {}) {
     h('p', { class: 'meta' }, h('a', { href: '#' + f.untuk }, f.untuk === 'jurnal' ? 'Jurnal' : 'Layanan ' + f.untuk)),
     kepala((perbaikan ? 'Perbaiki: ' : '') + (f.kelompok === 'Klaim publikasi' ? 'Klaim ' : '') + f.nama, perbaikan ? 'Nomor pendaftaran ' + perbaikan.nomor : f.ringkas),
     perbaikan && h('div', { class: 'kotak galat' }, h('p', {}, h('strong', {}, 'Catatan P3M: '), perbaikan.catatan)),
-    h('p', { style: 'margin-top:12px' }, h('strong', {}, 'Siapkan: '), f.siapkan),
+    h('p', { style: 'margin-top:12px' }, h('strong', {}, 'Siapkan: '), f.siapkan, SOP.some(s => s.formulir.includes(f.id)) && [' ', h('a', { href: '#' + SOP.find(s => s.formulir.includes(f.id)).id }, 'Lihat alurnya')]),
     h('form', { novalidate: true, onsubmit: serahkan, oninput: () => { adaIsian = true; } },
       teksKe.diri, teksKe.data, bagian('Berkas', f.isian.filter(x => x.jenis === 'berkas')),
       h('div', { class: 'jebakan', 'aria-hidden': 'true' }, jebakan),
@@ -402,12 +441,13 @@ function tampilkan(pindah) {
   const f = FORMULIR.find(x => x.id === alamat);
   const x = info && [...info.pengumuman, ...info.hibah].find(y => y.alamat === alamat);
   const berita = /^[ph]-/.test(alamat);
-  const bagian = f ? f.untuk : x ? (alamat[0] === 'h' ? 'hibah' : 'pengumuman') : alamat.replace(/^hibah-.*/, 'hibah');
+  const bagian = f ? f.untuk : x ? (alamat[0] === 'h' ? 'hibah' : 'pengumuman') : alamat.replace(/^(hibah|sop)-.*/, '$1');
   adaIsian = false;
   isi.replaceChildren(...(HALAMAN[alamat] ? HALAMAN[alamat]()
     : f?.untuk === 'jurnal' ? halamanDaftarJurnal(f, ...pilihan)
     : f ? halamanFormulir(f)
     : x ? halamanInfo(x)
+    : SOP.some(s => s.id === alamat) ? halamanSop(SOP.find(s => s.id === alamat))
     : [h('section', { class: 'pita sempit' }, berita && !info && !galatInfo ? h('p', { role: 'status' }, 'Memuat informasi…')
       : h('div', {}, h('h1', { tabindex: -1 }, 'Halaman tidak ditemukan'), h('p', { class: 'pengantar' }, 'Informasi ini mungkin sudah diturunkan. ', h('a', { href: '#beranda' }, 'Kembali ke beranda'))))]).flat());
   document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + bagian ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));

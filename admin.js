@@ -35,6 +35,8 @@ function contohPermohonan(d) {
   const p = daftar.find(x => x.nomor === d.nomor);
   if (d.aksi === 'admin-buka') return { rincian: { ...p } };
   if (d.tindakan === 'terima') Object.assign(p, { status: 'Diproses', catatan: '', nomorSurat: p.bersurat ? '______.04/STKIP-PB/XII/2026' : '' });
+  else if (d.tindakan === 'teruskan') p.status = 'Menunggu pimpinan';
+  else if (d.tindakan === 'setujui') { p.status = 'Disetujui'; p.klaim[5].nilai = d.pimpinan; [d.insentif, d.cara, ...(d.cara === 'Transfer' ? ['Bank Contoh', '0000001234', 'Dosen Contoh'] : [])].forEach((v, i) => { p.klaim[i].nilai = v; }); }
   else Object.assign(p, { status: { perbaikan: 'Perlu perbaikan', tolak: 'Ditolak', selesai: 'Selesai' }[d.tindakan], catatan: d.catatan });
   if (d.tindakan === 'selesai' && p.bersurat) p.nomorSurat = d.nomorSurat + p.nomorSurat.slice(p.nomorSurat.indexOf('.'));
   return { rincian: { ...p } };
@@ -202,7 +204,7 @@ function tampilIsian(wadah, draf) {
 
 // ---------- Permohonan ----------
 
-const SARING_STATUS = { 'Perlu diperiksa': ['Masuk'], 'Diproses': ['Diproses'], 'Menunggu pemohon': ['Perlu perbaikan', 'Belum lengkap'], 'Selesai dan ditolak': ['Selesai', 'Ditolak'] };
+const SARING_STATUS = { 'Perlu diperiksa': ['Masuk'], 'Diproses': ['Diproses'], 'Menunggu pimpinan': ['Menunggu pimpinan'], 'Menunggu pembayaran': ['Disetujui'], 'Menunggu pemohon': ['Perlu perbaikan', 'Belum lengkap'], 'Selesai dan ditolak': ['Selesai', 'Ditolak'] };
 
 async function muatPermohonan(wadah) {
   wadah.replaceChildren(h('p', { role: 'status' }, 'Memuat permohonan…'));
@@ -242,27 +244,43 @@ const tautanAman = (alamat, teks) => /^https:\/\//.test(alamat) ? h('a', { href:
 function tampilRincian(wadah, r, pesan) {
   const kabar = h('div', { 'aria-live': 'polite' });
   const jurnal = r.untuk === 'jurnal';
-  const boleh = {
+  const boleh = r.klaim ? {
+    'Masuk': ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': ['terima', 'tolak'], 'Diproses': ['teruskan', 'perbaikan', 'tolak'], 'Menunggu pimpinan': ['setujui', 'perbaikan', 'tolak'], 'Disetujui': ['selesai', 'setujui'], 'Selesai': ['selesai'],
+  }[r.status] || [] : {
     'Masuk': jurnal ? ['selesai', 'perbaikan', 'tolak'] : ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': [jurnal ? 'selesai' : 'terima', 'tolak'],
     'Diproses': r.bersurat ? ['selesai', 'terima', 'perbaikan', 'tolak'] : ['selesai', 'perbaikan', 'tolak'], 'Selesai': jurnal ? [] : ['selesai'],
   }[r.status] || [];
 
+  const nilaiKlaim = Object.fromEntries((r.klaim || []).map(x => [x.label, x.nilai]));
   const bagian = {
+    teruskan: () => kotak('Klaim valid menurut P3M', [h('p', {}, 'Klaim dilanjutkan ke pimpinan STKIP Paris Barantai, yaitu Ketua atau Wakil Ketua I, untuk direviu dan disetujui. Sampaikan klaimnya langsung kepada pimpinan, karena website tidak mengirim email ke pimpinan.')],
+      'Teruskan ke pimpinan', () => ({ tindakan: 'teruskan' }), 'Klaim menunggu persetujuan pimpinan.'),
+    setujui: () => {
+      const pimpinan = h('select', { id: 'pimpinan', required: true }, ['', 'Ketua STKIP Paris Barantai', 'Wakil Ketua I STKIP Paris Barantai'].map(x => h('option', { value: x }, x || 'Pilih')));
+      pimpinan.value = nilaiKlaim['Disetujui oleh'] || '';
+      const insentif = h('input', { id: 'insentif', inputmode: 'numeric', pattern: '[0-9. ]{1,12}', required: true, maxlength: 12, title: 'Angka saja, misalnya 1500000', value: nilaiKlaim['Insentif (Rp)'] || null });
+      const cara = h('select', { id: 'cara', required: true }, ['', 'Transfer', 'Tunai'].map(x => h('option', { value: x }, x || 'Pilih')));
+      cara.value = nilaiKlaim['Cara pembayaran'] || '';
+      return kotak(r.status === 'Disetujui' ? 'Ubah insentif' : 'Klaim disetujui pimpinan', [h('label', { for: 'pimpinan' }, 'Disetujui oleh'), pimpinan,
+        h('label', { for: 'insentif', style: 'margin-top:16px' }, 'Besaran insentif (Rp)'), h('p', { class: 'bantuan' }, 'Angka saja, misalnya 1500000.'), insentif,
+        h('label', { for: 'cara', style: 'margin-top:16px' }, 'Cara pembayaran'), h('p', { class: 'bantuan' }, 'Transfer: dosen diminta mengirim nomor rekening. Tunai: dosen diminta datang ke P3M.'), cara],
+      'Umumkan ke dosen', () => ({ tindakan: 'setujui', insentif: insentif.value, cara: cara.value, pimpinan: pimpinan.value }), 'Klaim disetujui.');
+    },
     terima: () => kotak(r.status === 'Diproses' ? 'Buat ulang surat' : 'Berkas sudah benar',
-      h('p', {}, !r.bersurat ? 'Pastikan semua berkas sudah dibuka dan diperiksa.'
+      h('p', {}, r.klaim ? 'Setelah diterima, klaim dilanjutkan ke validasi P3M.' : !r.bersurat ? 'Pastikan semua berkas sudah dibuka dan diperiksa.'
         : r.status === 'Diproses' ? 'Surat dibuat lagi dari template dengan tanggal hari ini. Perubahan yang diketik di draf akan hilang.'
         : 'Periksa berkas dan buka draf suratnya. Setelah diterima, pemohon dapat mencetak surat ini dengan nomor, tanda tangan, dan stempel yang masih kosong.'),
       r.status === 'Diproses' ? 'Buat ulang surat' : 'Terima berkas', () => ({ tindakan: 'terima' }), r.bersurat ? 'Surat siap dicetak oleh pemohon.' : 'Berkas diterima.'),
     perbaikan: () => denganCatatan('perbaikan', jurnal ? 'Data perlu diperbaiki' : 'Berkas perlu diperbaiki', 'Kembalikan ke pemohon', 'Sudah dikembalikan ke pemohon.'),
-    tolak: () => denganCatatan('tolak', jurnal ? 'Pendaftaran tidak diterima' : 'Permohonan tidak dapat diproses', jurnal ? 'Tolak pendaftaran' : 'Tolak permohonan', jurnal ? 'Pendaftaran ditolak.' : 'Permohonan ditolak.'),
+    tolak: () => r.klaim ? denganCatatan('tolak', 'Klaim ditolak', 'Tolak klaim', 'Klaim ditolak.', 'Alasan penolakan') : denganCatatan('tolak', jurnal ? 'Pendaftaran tidak diterima' : 'Permohonan tidak dapat diproses', jurnal ? 'Tolak pendaftaran' : 'Tolak permohonan', jurnal ? 'Pendaftaran ditolak.' : 'Permohonan ditolak.'),
     selesai: () => {
       if (jurnal) return kotak('Terima pendaftaran', h('p', {}, 'Pendaftar menerima email bahwa pendaftarannya diterima dan pengelola jurnal akan menghubunginya.'), 'Terima pendaftaran', () => ({ tindakan: 'selesai' }), 'Pendaftaran diterima.');
       const file = h('input', { id: 'surat-terbit', type: 'file', accept: '.pdf' });
       const angka = /^\d+(?=\.)/.exec(r.nomorSurat || '');
       const nomor = r.bersurat && h('input', { id: 'nomor-surat', inputmode: 'numeric', pattern: '[0-9]{1,5}', required: true, maxlength: 5, title: 'Angka saja, misalnya 12', value: angka ? angka[0] : null });
-      return kotak(r.status === 'Selesai' ? 'Ubah hasil akhir' : r.bersurat ? 'Surat sudah ditandatangani' : 'Selesaikan permohonan',
+      return kotak(r.status === 'Selesai' ? 'Ubah hasil akhir' : r.bersurat ? 'Surat sudah ditandatangani' : r.klaim ? 'Insentif sudah dibayar' : 'Selesaikan permohonan',
         [nomor && [h('label', { for: 'nomor-surat' }, 'Nomor surat'), h('p', { class: 'bantuan' }, 'Angka yang ditulis di surat, misalnya 12.'), nomor],
-          h('label', { for: 'surat-terbit', style: nomor ? 'margin-top:16px' : null }, r.bersurat ? 'Pindaian surat (PDF)' : 'Bukti untuk pemohon (PDF)', h('span', {}, ' (boleh kosong)')), file],
+          h('label', { for: 'surat-terbit', style: nomor ? 'margin-top:16px' : null }, r.bersurat ? 'Pindaian surat (PDF)' : r.klaim ? 'Bukti pembayaran (PDF)' : 'Bukti untuk pemohon (PDF)', h('span', {}, ' (boleh kosong)')), file],
         'Tandai selesai', async () => {
           const f = file.files[0];
           if (f && !f.name.toLowerCase().endsWith('.pdf')) throw { pesan: 'Dokumen harus PDF.' };
@@ -272,10 +290,10 @@ function tampilRincian(wadah, r, pesan) {
     },
   };
 
-  function denganCatatan(tindakan, judul, tombol, berhasil) {
+  function denganCatatan(tindakan, judul, tombol, berhasil, label = 'Catatan untuk pemohon') {
     const id = 'catatan-' + tindakan;
     const catatan = h('textarea', { id, required: true, maxlength: 2000 });
-    return kotak(judul, [h('label', { for: id }, 'Catatan untuk pemohon'), h('p', { class: 'bantuan' }, 'Dikirim lewat email dan tampil di Cek status.'), catatan], tombol, () => ({ tindakan, catatan: catatan.value }), berhasil);
+    return kotak(judul, [h('label', { for: id }, label), h('p', { class: 'bantuan' }, 'Dikirim lewat email dan tampil di Cek status.'), catatan], tombol, () => ({ tindakan, catatan: catatan.value }), berhasil);
   }
 
   function kotak(judul, isian, tombol, data, berhasil) {
@@ -300,6 +318,7 @@ function tampilRincian(wadah, r, pesan) {
     kepala(r.layanan, `${r.nomor}, dikirim ${r.waktu} WITA`),
     pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)),
     h('dl', {}, [['Status', r.status], r.catatan && ['Catatan untuk pemohon', r.catatan], r.nomorSurat && ['Nomor surat', r.nomorSurat],
+      ...(r.klaim || []).filter(x => x.nilai).map(x => x.label === 'Insentif (Rp)' ? ['Insentif', rupiah(x.nilai)] : [x.label, x.nilai]),
       r.draf && ['Draf surat', tautanAman(r.draf, 'Buka draf')], r.surat && ['Dokumen terbit', tautanAman(r.surat, 'Buka dokumen')],
       ...r.isian.map(x => [x.label, x.nilai ? (x.berkas ? tautanAman(x.nilai, 'Buka berkas') : x.nilai) : '-'])].filter(Boolean).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
     r.isian.some(x => x.berkas) && h('p', { class: 'bantuan' }, 'Berkas dan draf hanya terbuka jika peramban ini masuk dengan akun Google P3M.'),

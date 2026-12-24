@@ -15,7 +15,7 @@ const CONTOH = {
     { nomor: 'IZN-2612-AB3CD', layanan: 'Surat izin penelitian', untuk: 'mahasiswa', bersurat: true, waktu: '2026-12-22 09:10', status: 'Masuk', catatan: '', nomorSurat: '', isian: [
       { label: 'Nama lengkap', nilai: 'Mahasiswa Contoh' }, { label: 'NIM', nilai: '0000000001' }, { label: 'Program studi', nilai: 'Pendidikan Matematika' }, { label: 'Keperluan penelitian', nilai: 'Tugas akhir/skripsi' },
       { label: 'Judul penelitian', nilai: 'Judul penelitian contoh' }, { label: 'Tempat penelitian', nilai: 'Sekolah Contoh' }, { label: 'Surat pengantar ketua program studi', nilai: 'Berkas contoh' }, { label: 'Proposal penelitian', nilai: 'Berkas contoh' }] },
-    { nomor: 'KAR-2612-EF4GH', layanan: 'Artikel jurnal', untuk: 'dosen', bersurat: false, waktu: '2026-12-21 14:45', status: 'Masuk', catatan: '', nomorSurat: '', isian: [
+    { nomor: 'KAR-2612-EF4GH', layanan: 'Artikel jurnal', untuk: 'dosen', klaim: ['Insentif (Rp)', 'Cara pembayaran', 'Nama bank', 'Nomor rekening', 'Nama pemilik rekening', 'Disetujui oleh'].map(label => ({ label, nilai: '' })), bersurat: false, waktu: '2026-12-21 14:45', status: 'Masuk', catatan: '', nomorSurat: '', isian: [
       { label: 'Nama lengkap dan gelar', nilai: 'Dosen Contoh, M.Pd.' }, { label: 'NIDN atau NUPTK', nilai: '0000000002' }, { label: 'Judul artikel', nilai: 'Judul artikel contoh' }, { label: 'Peringkat jurnal', nilai: 'Sinta 3' }, { label: 'Artikel terbit', nilai: 'Berkas contoh' }] },
   ],
   hibah: [
