@@ -89,6 +89,9 @@ footer { background: var(--tua); color: #fff; padding: 36px var(--sisi); font-si
 footer > div { display: flex; flex-wrap: wrap; gap: 20px 60px; justify-content: space-between; }
 footer a { color: #fff; }
 
+.aspek { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; gap: 10px; align-items: center; margin-bottom: 10px; }
+.kepala-aspek { font-size: 14px; color: var(--redup); margin-bottom: 4px; }
+
 @media (max-width: 700px) {
   .sampul { grid-template-columns: 1fr; padding-top: 24px; }
   .sampul img { width: min(62%, 260px); order: -1; }
@@ -182,3 +185,11 @@ button.polos { min-height: 44px; padding: 0; border: 0; background: none; color:
 .rekap dd { display: flex; align-items: center; gap: 12px; }
 .batang { flex: 1; height: 12px; border-radius: 6px; background: #fff; overflow: hidden; }
 .batang i { display: block; height: 100%; background: var(--maroon); }
+.teks { white-space: pre-line; }
+
+@media (max-width: 560px) {
+  .aspek { grid-template-columns: 84px auto 1fr; margin-bottom: 18px; }
+  .aspek > :first-child { grid-column: 1 / -1; }
+  .kepala-aspek { margin-bottom: 4px; }
+  .kepala-aspek > :last-child { display: none; }
+}

@@ -18,9 +18,11 @@ const kirimAdmin = data => CONTOH_AKTIF ? contohAdmin(data) : kirim({ ...data, t
 
 // Pengganti server selama website masih contoh. Perubahan hilang saat halaman dimuat ulang.
 async function contohAdmin(d) {
+  if (/^admin-hibah/.test(d.aksi)) return contohHibah(d);
   if (d.aksi === 'admin-masuk') return { token: 'contoh' };
   if (d.aksi === 'admin-survei') return CONTOH.survei;
   if (d.aksi === 'admin-jurnal') { CONTOH.jurnal = d.jurnal || CONTOH.jurnal; return { jurnal: CONTOH.jurnal, dibuka: CONTOH.jurnal }; }
+  if (d.aksi === 'admin-format') { if (d.id) { if (d.lampiran) CONTOH.format[d.id] = { nama: d.lampiran.nama, alamat: '' }; else delete CONTOH.format[d.id]; } return { format: { ...CONTOH.format } }; }
   if (/permohonan|buka|proses/.test(d.aksi)) return contohPermohonan(d);
   const kunci = Object.keys(BAGIAN_ADMIN).find(k => BAGIAN_ADMIN[k].lembar === d.lembar);
   if (d.aksi === 'admin-simpan') d.baris ? CONTOH[kunci][d.baris - 1] = d.isi : CONTOH[kunci].push(d.isi);
@@ -34,7 +36,9 @@ function contohPermohonan(d) {
   if (d.aksi === 'admin-permohonan') return { permohonan: daftar.map(x => ({ ...x, nama: x.isian[0].nilai })) };
   const p = daftar.find(x => x.nomor === d.nomor);
   if (d.aksi === 'admin-buka') return { rincian: { ...p } };
-  if (d.tindakan === 'terima') Object.assign(p, { status: 'Diproses', catatan: '', nomorSurat: p.bersurat ? '______.04/STKIP-PB/XII/2026' : '' });
+  if (d.tindakan === 'terima' && p.ki) { p.status = p.ki[2].nilai ? 'Diajukan ke DJKI' : 'Diproses'; p.ki[0].nilai = d.pemegang; p.ki[1].nilai = d.biaya; }
+  else if (d.tindakan === 'ajukan') { p.status = 'Diajukan ke DJKI'; p.ki[2].nilai = d.nomorDjki; p.ki[3].nilai = d.tanggalDjki; }
+  else if (d.tindakan === 'terima') Object.assign(p, { status: 'Diproses', catatan: '', nomorSurat: p.bersurat ? '______.04/STKIP-PB/XII/2026' : '' });
   else if (d.tindakan === 'teruskan') p.status = 'Menunggu pimpinan';
   else if (d.tindakan === 'setujui') { p.status = 'Disetujui'; p.klaim[5].nilai = d.pimpinan; [d.insentif, d.cara, ...(d.cara === 'Transfer' ? ['Bank Contoh', '0000001234', 'Dosen Contoh'] : [])].forEach((v, i) => { p.klaim[i].nilai = v; }); }
   else Object.assign(p, { status: { perbaikan: 'Perlu perbaikan', tolak: 'Ditolak', selesai: 'Selesai' }[d.tindakan], catatan: d.catatan });
@@ -82,14 +86,14 @@ function sesiHabis(wadah, g) {
 // Setelah masuk, kembali ke isian yang belum tersimpan atau ke bagian terakhir.
 function lanjutAdmin(wadah) {
   if (admin.draf) return tampilIsian(wadah, admin.draf);
-  return admin.bagian === 'permohonan' ? muatPermohonan(wadah) : admin.bagian === 'survei' ? muatSurvei(wadah) : admin.bagian === 'jurnal' ? muatJurnal(wadah) : muatAdmin(wadah);
+  return admin.bagian === 'permohonan' ? muatPermohonan(wadah) : admin.bagian === 'survei' ? muatSurvei(wadah) : admin.bagian === 'jurnal' ? muatJurnal(wadah) : admin.bagian === 'format' ? muatFormat(wadah) : admin.bagian === 'hibahInternal' ? muatKelolaHibah(wadah) : muatAdmin(wadah);
 }
 
 const gagalMuat = (wadah, g, ulang) => ganti(wadah, kepala('Halaman admin'), kotakGalat(g),
   h('button', { type: 'button', style: 'margin-top:16px', onclick: ulang }, 'Coba lagi'));
 
 function tabAdmin(wadah) {
-  const nama = { permohonan: 'Permohonan', ...Object.fromEntries(Object.entries(BAGIAN_ADMIN).map(([k, v]) => [k, v.nama])), jurnal: 'Jurnal', survei: 'Survei' };
+  const nama = { permohonan: 'Permohonan', ...Object.fromEntries(Object.entries(BAGIAN_ADMIN).map(([k, v]) => [k, v.nama])), hibahInternal: 'Hibah internal', jurnal: 'Jurnal', format: 'Formulir', survei: 'Survei' };
   return h('div', { class: 'tab' }, Object.entries(nama).map(([k, v]) => h('button', { type: 'button', class: k === admin.bagian ? '' : 'kedua', 'aria-pressed': String(k === admin.bagian),
     onclick: () => { admin.bagian = k; BAGIAN_ADMIN[k] && admin.data ? tampilDaftar(wadah) : lanjutAdmin(wadah); } }, v)));
 }
@@ -204,7 +208,7 @@ function tampilIsian(wadah, draf) {
 
 // ---------- Permohonan ----------
 
-const SARING_STATUS = { 'Perlu diperiksa': ['Masuk'], 'Diproses': ['Diproses'], 'Menunggu pimpinan': ['Menunggu pimpinan'], 'Menunggu pembayaran': ['Disetujui'], 'Menunggu pemohon': ['Perlu perbaikan', 'Belum lengkap'], 'Selesai dan ditolak': ['Selesai', 'Ditolak'] };
+const SARING_STATUS = { 'Perlu diperiksa': ['Masuk'], 'Diproses': ['Diproses'], 'Menunggu pimpinan': ['Menunggu pimpinan'], 'Menunggu pembayaran': ['Disetujui'], 'Diajukan ke DJKI': ['Diajukan ke DJKI'], 'Menunggu pemohon': ['Perlu perbaikan', 'Belum lengkap'], 'Selesai dan ditolak': ['Selesai', 'Ditolak'] };
 
 async function muatPermohonan(wadah) {
   wadah.replaceChildren(h('p', { role: 'status' }, 'Memuat permohonan…'));
@@ -224,7 +228,7 @@ function tampilPermohonan(wadah, semua) {
     // Pencarian mencakup semua status, supaya permohonan mudah ditemukan dari nomor atau nama.
     const daftar = semua.filter(x => q ? `${x.nama} ${x.nomor} ${x.layanan}`.toLowerCase().includes(q) : SARING_STATUS[pilih.value].includes(x.status));
     hasil.replaceChildren(daftar.length ? h('ul', { class: 'daftar kelola' }, daftar.map(x => h('li', {},
-      h('div', {}, h('h3', {}, x.nama), h('small', {}, `${x.layanan}, ${x.untuk}`, h('br'), `${x.nomor}, ${x.waktu}, ${x.status}`)),
+      h('div', {}, h('h3', {}, x.nama), h('small', {}, `${x.layanan}, ${x.untuk === 'ki' ? 'Sentra KI' : x.untuk}`, h('br'), `${x.nomor}, ${x.waktu}, ${x.status}`)),
       h('button', { type: 'button', class: 'kedua', 'aria-label': `Buka ${x.nomor} ${x.nama}`, onclick: () => bukaPermohonan(wadah, x.nomor) }, 'Buka')))) : h('p', {}, 'Tidak ada permohonan di sini.'));
   }
   saring();
@@ -241,18 +245,51 @@ async function bukaPermohonan(wadah, nomor) {
 
 const tautanAman = (alamat, teks) => /^https:\/\//.test(alamat) ? h('a', { href: alamat, target: '_blank', rel: 'noopener' }, teks) : teks;
 
-function tampilRincian(wadah, r, pesan) {
+// Membuka WhatsApp dengan pesan siap kirim. Isinya sengaja umum, tanpa hasil atau nominal.
+function tombolWa(r, emailTerkirim) {
+  const dikabari = ['Perlu perbaikan', 'Disetujui', 'Diajukan ke DJKI', 'Selesai', 'Ditolak'].includes(r.status) || (r.status === 'Diproses' && (r.bersurat || r.ki));
+  const isi = label => (r.isian.find(x => x.label === label) || {}).nilai || '';
+  const nomor = isi('Nomor WhatsApp').replace(/\D/g, '').replace(/^0/, '62');
+  if (!dikabari || !/^62\d{8,13}$/.test(nomor)) return null;
+  const pesan = `Yth. ${r.isian[0].nilai}, ada kabar terbaru untuk ${r.layanan} nomor ${r.nomor}. `
+    + (emailTerkirim === false ? 'Silakan buka menu Cek status' : 'Silakan periksa email Anda, termasuk folder spam, atau buka menu Cek status') + ' di https://p3mstkippb.github.io/#status. Terima kasih. P3M STKIP Paris Barantai';
+  return h('p', { style: 'margin-top:16px' }, h('a', { class: 'tombol kedua', href: `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`, target: '_blank', rel: 'noopener' }, 'Kabari lewat WhatsApp'));
+}
+
+function tampilRincian(wadah, r, pesan, emailTerkirim) {
   const kabar = h('div', { 'aria-live': 'polite' });
   const jurnal = r.untuk === 'jurnal';
   const boleh = r.klaim ? {
     'Masuk': ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': ['terima', 'tolak'], 'Diproses': ['teruskan', 'perbaikan', 'tolak'], 'Menunggu pimpinan': ['setujui', 'perbaikan', 'tolak'], 'Disetujui': ['selesai', 'setujui'], 'Selesai': ['selesai'],
+  }[r.status] || [] : r.ki ? {
+    'Masuk': ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': ['terima', 'tolak'], 'Diproses': ['ajukan', 'perbaikan', 'tolak'], 'Diajukan ke DJKI': ['selesai', 'perbaikan', 'tolak', 'ajukan'], 'Selesai': ['selesai'],
   }[r.status] || [] : {
     'Masuk': jurnal ? ['selesai', 'perbaikan', 'tolak'] : ['terima', 'perbaikan', 'tolak'], 'Perlu perbaikan': [jurnal ? 'selesai' : 'terima', 'tolak'],
     'Diproses': r.bersurat ? ['selesai', 'terima', 'perbaikan', 'tolak'] : ['selesai', 'perbaikan', 'tolak'], 'Selesai': jurnal ? [] : ['selesai'],
   }[r.status] || [];
 
   const nilaiKlaim = Object.fromEntries((r.klaim || []).map(x => [x.label, x.nilai]));
+  const nilaiKi = Object.fromEntries((r.ki || []).map(x => [x.label, x.nilai]));
+  const pilihan = (id, label, daftar, awal) => {
+    const el = h('select', { id, required: true }, ['', ...daftar].map(x => h('option', { value: x }, x || 'Pilih')));
+    el.value = awal || '';
+    return [el, h('label', { for: id, style: 'margin-top:16px' }, label)];
+  };
+  const terimaKi = () => {
+    const usulan = (r.isian.find(x => x.label === 'Usulan pemegang hak') || {}).nilai;
+    const [pemegang, labelPemegang] = pilihan('pemegang', 'Pemegang hak', PEMEGANG_HAK, nilaiKi['Pemegang hak'] || usulan);
+    const [biaya, labelBiaya] = pilihan('biaya', 'Penanggung biaya DJKI', PENANGGUNG_BIAYA, nilaiKi['Penanggung biaya']);
+    return kotak('Berkas lengkap dan layak diajukan', [h('p', {}, 'Pilih ini setelah berkasnya lengkap dan ditelaah Ketua P3M. Pemohon menerima email berisi langkah berikutnya.'), labelPemegang, pemegang, labelBiaya, biaya],
+      'Terima berkas', () => ({ tindakan: 'terima', pemegang: pemegang.value, biaya: biaya.value }), 'Berkas diterima.');
+  };
   const bagian = {
+    ajukan: () => {
+      const nomor = h('input', { id: 'nomor-djki', required: true, maxlength: 60, autocomplete: 'off', value: nilaiKi['Nomor permohonan DJKI'] || null });
+      const tgl = h('input', { id: 'tanggal-djki', type: 'date', required: true, value: nilaiKi['Tanggal permohonan DJKI'] || null });
+      return kotak(r.status === 'Diproses' ? 'Sudah diajukan ke DJKI' : 'Ubah nomor permohonan DJKI', [r.status === 'Diproses' && nilaiKi['Pemegang hak'] === PEMEGANG_HAK[0] && h('p', {}, 'Unduh surat pengalihan hak dari permohonan ini, lalu pastikan pimpinan sudah menandatanganinya sebelum diajukan.'),
+        h('label', { for: 'nomor-djki', style: 'margin-top:16px' }, 'Nomor permohonan DJKI'), nomor, h('label', { for: 'tanggal-djki', style: 'margin-top:16px' }, 'Tanggal permohonan'), tgl].filter(Boolean),
+      'Simpan dan kabari pemohon', () => ({ tindakan: 'ajukan', nomorDjki: nomor.value, tanggalDjki: tgl.value }), 'Nomor permohonan DJKI sudah dicatat.');
+    },
     teruskan: () => kotak('Klaim valid menurut P3M', [h('p', {}, 'Klaim dilanjutkan ke pimpinan STKIP Paris Barantai, yaitu Ketua atau Wakil Ketua I, untuk direviu dan disetujui. Sampaikan klaimnya langsung kepada pimpinan, karena website tidak mengirim email ke pimpinan.')],
       'Teruskan ke pimpinan', () => ({ tindakan: 'teruskan' }), 'Klaim menunggu persetujuan pimpinan.'),
     setujui: () => {
@@ -266,21 +303,21 @@ function tampilRincian(wadah, r, pesan) {
         h('label', { for: 'cara', style: 'margin-top:16px' }, 'Cara pembayaran'), h('p', { class: 'bantuan' }, 'Transfer: dosen diminta mengirim nomor rekening. Tunai: dosen diminta datang ke P3M.'), cara],
       'Umumkan ke dosen', () => ({ tindakan: 'setujui', insentif: insentif.value, cara: cara.value, pimpinan: pimpinan.value }), 'Klaim disetujui.');
     },
-    terima: () => kotak(r.status === 'Diproses' ? 'Buat ulang surat' : 'Berkas sudah benar',
+    terima: () => r.ki ? terimaKi() : kotak(r.status === 'Diproses' ? 'Buat ulang surat' : 'Berkas sudah benar',
       h('p', {}, r.klaim ? 'Setelah diterima, klaim dilanjutkan ke validasi P3M.' : !r.bersurat ? 'Pastikan semua berkas sudah dibuka dan diperiksa.'
         : r.status === 'Diproses' ? 'Surat dibuat lagi dari template dengan tanggal hari ini. Perubahan yang diketik di draf akan hilang.'
         : 'Periksa berkas dan buka draf suratnya. Setelah diterima, pemohon dapat mencetak surat ini dengan nomor, tanda tangan, dan stempel yang masih kosong.'),
       r.status === 'Diproses' ? 'Buat ulang surat' : 'Terima berkas', () => ({ tindakan: 'terima' }), r.bersurat ? 'Surat siap dicetak oleh pemohon.' : 'Berkas diterima.'),
-    perbaikan: () => denganCatatan('perbaikan', jurnal ? 'Data perlu diperbaiki' : 'Berkas perlu diperbaiki', 'Kembalikan ke pemohon', 'Sudah dikembalikan ke pemohon.'),
+    perbaikan: () => denganCatatan('perbaikan', r.status === 'Diajukan ke DJKI' ? 'DJKI meminta perbaikan' : jurnal ? 'Data perlu diperbaiki' : 'Berkas perlu diperbaiki', 'Kembalikan ke pemohon', 'Sudah dikembalikan ke pemohon.'),
     tolak: () => r.klaim ? denganCatatan('tolak', 'Klaim ditolak', 'Tolak klaim', 'Klaim ditolak.', 'Alasan penolakan') : denganCatatan('tolak', jurnal ? 'Pendaftaran tidak diterima' : 'Permohonan tidak dapat diproses', jurnal ? 'Tolak pendaftaran' : 'Tolak permohonan', jurnal ? 'Pendaftaran ditolak.' : 'Permohonan ditolak.'),
     selesai: () => {
       if (jurnal) return kotak('Terima pendaftaran', h('p', {}, 'Pendaftar menerima email bahwa pendaftarannya diterima dan pengelola jurnal akan menghubunginya.'), 'Terima pendaftaran', () => ({ tindakan: 'selesai' }), 'Pendaftaran diterima.');
-      const file = h('input', { id: 'surat-terbit', type: 'file', accept: '.pdf' });
+      const file = h('input', { id: 'surat-terbit', type: 'file', accept: '.pdf', required: !!r.ki && !r.surat });
       const angka = /^\d+(?=\.)/.exec(r.nomorSurat || '');
       const nomor = r.bersurat && h('input', { id: 'nomor-surat', inputmode: 'numeric', pattern: '[0-9]{1,5}', required: true, maxlength: 5, title: 'Angka saja, misalnya 12', value: angka ? angka[0] : null });
-      return kotak(r.status === 'Selesai' ? 'Ubah hasil akhir' : r.bersurat ? 'Surat sudah ditandatangani' : r.klaim ? 'Insentif sudah dibayar' : 'Selesaikan permohonan',
+      return kotak(r.status === 'Selesai' ? 'Ubah hasil akhir' : r.bersurat ? 'Surat sudah ditandatangani' : r.ki ? 'Sertifikat sudah terbit' : r.klaim ? 'Insentif sudah dibayar' : 'Selesaikan permohonan',
         [nomor && [h('label', { for: 'nomor-surat' }, 'Nomor surat'), h('p', { class: 'bantuan' }, 'Angka yang ditulis di surat, misalnya 12.'), nomor],
-          h('label', { for: 'surat-terbit', style: nomor ? 'margin-top:16px' : null }, r.bersurat ? 'Pindaian surat (PDF)' : r.klaim ? 'Bukti pembayaran (PDF)' : 'Bukti untuk pemohon (PDF)', h('span', {}, ' (boleh kosong)')), file],
+          h('label', { for: 'surat-terbit', style: nomor ? 'margin-top:16px' : null }, r.bersurat ? 'Pindaian surat (PDF)' : r.klaim ? 'Bukti pembayaran (PDF)' : r.ki ? 'Surat pencatatan atau sertifikat (PDF)' : 'Bukti untuk pemohon (PDF)', !(r.ki && !r.surat) && h('span', {}, ' (boleh kosong)')), file],
         'Tandai selesai', async () => {
           const f = file.files[0];
           if (f && !f.name.toLowerCase().endsWith('.pdf')) throw { pesan: 'Dokumen harus PDF.' };
@@ -305,7 +342,7 @@ function tampilRincian(wadah, r, pesan) {
       try {
         const d = await kirimAdmin({ aksi: 'admin-proses', nomor: r.nomor, status: r.status, ...await data() });
         const email = CONTOH_AKTIF ? ' Ini contoh, jadi tidak ada email yang dikirim.' : d.emailTerkirim === true ? ' Email sudah dikirim ke pemohon.' : d.emailTerkirim === false ? ' Email ke pemohon gagal dikirim, jadi kabari lewat WhatsApp.' : '';
-        tampilRincian(wadah, d.rincian, berhasil + email);
+        tampilRincian(wadah, d.rincian, berhasil + email, d.emailTerkirim);
       } catch (g) {
         if (sesiHabis(wadah, g)) return;
         kabar.replaceChildren(kotakGalat(g));
@@ -317,7 +354,9 @@ function tampilRincian(wadah, r, pesan) {
   ganti(wadah, h('p', { class: 'meta' }, h('button', { type: 'button', class: 'polos', onclick: () => muatPermohonan(wadah) }, 'Kembali ke daftar')),
     kepala(r.layanan, `${r.nomor}, dikirim ${r.waktu} WITA`),
     pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)),
+    tombolWa(r, emailTerkirim),
     h('dl', {}, [['Status', r.status], r.catatan && ['Catatan untuk pemohon', r.catatan], r.nomorSurat && ['Nomor surat', r.nomorSurat],
+      ...(r.ki || []).filter(x => x.nilai).map(x => [x.label, x.label.startsWith('Tanggal') ? tanggal(x.nilai) : x.nilai]),
       ...(r.klaim || []).filter(x => x.nilai).map(x => x.label === 'Insentif (Rp)' ? ['Insentif', rupiah(x.nilai)] : [x.label, x.nilai]),
       r.draf && ['Draf surat', tautanAman(r.draf, 'Buka draf')], r.surat && ['Dokumen terbit', tautanAman(r.surat, 'Buka dokumen')],
       ...r.isian.map(x => [x.label, x.nilai ? (x.berkas ? tautanAman(x.nilai, 'Buka berkas') : x.nilai) : '-'])].filter(Boolean).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
@@ -356,6 +395,36 @@ function tampilJurnal(wadah, atur, pesan) {
         kabar.replaceChildren(kotakGalat(g)); simpan.disabled = false;
       }
     } }, bagian, simpan), kabar, tombolKeluar(wadah));
+}
+
+// ---------- Formulir kosong ----------
+
+async function muatFormat(wadah, ubah, pesan) {
+  wadah.replaceChildren(h('p', { role: 'status' }, ubah ? 'Menyimpan. Jangan tutup halaman ini.' : 'Memuat formulir…'));
+  try {
+    const { format } = await kirimAdmin({ aksi: 'admin-format', ...ubah });
+    if (info) info.format = format;
+    tampilFormat(wadah, format, pesan);
+  } catch (g) { if (!sesiHabis(wadah, g)) gagalMuat(wadah, g, () => muatFormat(wadah)); }
+}
+
+function tampilFormat(wadah, format, pesan) {
+  const kabar = h('div', { 'aria-live': 'polite' });
+  const baris = x => {
+    const file = h('input', { type: 'file', accept: LAMPIRAN, 'aria-label': 'Ganti ' + x.nama, onchange: async () => {
+      const f = file.files[0];
+      if (!f) return;
+      const salah = !LAMPIRAN.split(',').some(a => f.name.toLowerCase().endsWith(a)) ? 'Berkas harus Word, PDF, JPG, atau PNG.' : !f.size ? 'Berkas ini kosong.' : f.size > BATAS_MB * MB && `Berkas lebih besar dari ${BATAS_MB} MB.`;
+      if (salah) { kabar.replaceChildren(kotakGalat({ pesan: salah })); file.value = ''; return; }
+      muatFormat(wadah, { id: x.id, lampiran: { nama: f.name, data: await keBase64(f) } }, `${x.nama} sudah diganti.`);
+    } });
+    return h('div', { class: 'isian' }, h('h3', {}, x.nama),
+      h('p', { class: 'bantuan' }, format[x.id] ? 'Dipakai sekarang: ' + format[x.id].nama : x.tanpaBawaan ? 'Belum ada berkas.' : 'Dipakai sekarang: formulir bawaan.', (format[x.id] || !x.tanpaBawaan) && [h('br'), h('a', { href: format[x.id]?.alamat || x.id + '.docx', target: '_blank', rel: 'noopener' }, 'Buka')]), file,
+      format[x.id] && h('p', { style: 'margin-top:8px' }, h('button', { type: 'button', class: 'polos', onclick: () => muatFormat(wadah, { id: x.id }, x.tanpaBawaan ? `${x.nama} sudah diturunkan.` : `${x.nama} kembali memakai formulir bawaan.`) }, x.tanpaBawaan ? 'Turunkan dari website' : 'Kembalikan ke formulir bawaan')));
+  };
+  ganti(wadah, kepala('Halaman admin'), pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)), tabAdmin(wadah),
+    h('p', {}, 'Formulir kosong yang diunduh pemohon. Pilih berkas baru untuk menggantinya. Berkasnya dapat dibuka siapa saja.'), kabar,
+    [{ id: 'hibah-internal', nama: 'Hibah internal' }, ...FORMULIR.filter(f => FORMAT_BERKAS.some(x => x.untuk === f.id))].map(f => h('fieldset', {}, h('legend', {}, f.nama), FORMAT_BERKAS.filter(x => x.untuk === f.id).map(baris))), tombolKeluar(wadah));
 }
 
 // ---------- Survei ----------

@@ -1,4 +1,4 @@
-// SOP layanan P3M dan diagram alurnya. Isinya mengikuti dokumen SOP-P3M-01 sampai SOP-P3M-05.
+// SOP layanan P3M dan diagram alurnya. Isinya mengikuti dokumen SOP-P3M-01 sampai SOP-P3M-06.
 // ke: nomor urut langkah yang dituju jika jawabannya tidak. sisi: garis kembali digambar di kiri atau kanan.
 
 const MULAI = teks => ({ jenis: 'langkah', siapa: 'Pemohon', teks, waktu: '15 menit' });
@@ -29,8 +29,8 @@ const SOP = [
   },
   {
     id: 'sop-skripsi', kode: 'SOP-P3M-03', nama: 'Pengumpulan berkas skripsi', formulir: ['berkas-skripsi'],
-    syarat: ['Skripsi lengkap (PDF dan Word)', 'Lembar pengesahan bertanda tangan', 'Artikel IMRAD', 'Deklarasi Penggunaan AI, jika ada', 'Satu skripsi berjilid sampul keras'],
-    alur: alurSurat(MULAI('Mengisi formulir di website dan mengunggah semua berkas.'), 'Mencetak bukti dari Cek status, lalu membawanya bersama satu skripsi berjilid.', 'Bukti dipakai untuk mendaftar yudisium dan wisuda.', 'bukti'),
+    syarat: ['Skripsi lengkap (PDF)', 'Lembar pengesahan bertanda tangan', 'Artikel IMRAD', 'Skripsi Word dan Deklarasi Penggunaan AI, jika ada'],
+    alur: alurSurat(MULAI('Mengisi formulir di website dan mengunggah semua berkas.'), 'Mengunduh bukti dari Cek status, mencetaknya, lalu membawanya ke P3M.', 'Bukti dipakai untuk mendaftar yudisium dan wisuda.', 'bukti'),
   },
   {
     id: 'sop-tugas', kode: 'SOP-P3M-04', nama: 'Surat tugas penelitian dan PkM', formulir: ['tugas-penelitian-mahasiswa', 'tugas-pkm-mahasiswa', 'tugas-penelitian-dosen', 'tugas-pkm-dosen'],
@@ -55,6 +55,24 @@ const SOP = [
         { siapa: 'Dosen', judul: 'Tunai', teks: 'Datang ke P3M pada jam pelayanan.' }] },
       { jenis: 'langkah', siapa: 'Admin', teks: 'Menyalurkan insentif, mencatat pembayarannya, lalu menandai Selesai.' },
       { jenis: 'akhir', teks: 'Insentif diterima dosen dan luaran tercatat di P3M.' },
+    ],
+  },
+  {
+    id: 'sop-ki', kode: 'SOP-P3M-06', nama: 'Sentra kekayaan intelektual', formulir: ['ki-hak-cipta', 'ki-desain-industri', 'ki-paten'],
+    syarat: ['KTP semua pencipta, pendesain, atau inventor', 'Hak cipta: contoh ciptaan dan surat pernyataan kepemilikan', 'Desain industri: uraian, gambar, dan surat pernyataan kepemilikan', 'Paten: deskripsi, klaim, abstrak, gambar jika ada, dan surat pernyataan kepemilikan invensi', 'Surat pengalihan hak, jika pemegang haknya STKIP Paris Barantai'],
+    catatan: ['Pemegang hak pencipta sendiri? ', 'Langkah 4 dilewati.'],
+    alur: [
+      { jenis: 'langkah', siapa: 'Pemohon', teks: 'Mengisi template, menandatangani surat bermeterai, memindainya, lalu mengunggah semua berkas lewat formulir di website.', waktu: 'Sesuai kesiapan pemohon' },
+      { jenis: 'langkah', siapa: 'Admin', teks: 'Memeriksa kelengkapan berkas.', waktu: '2 hari kerja' },
+      { jenis: 'putusan', siapa: 'Admin', teks: 'Berkas lengkap?', ke: 1, sisi: 'kanan', tidak: 'Diperbaiki pemohon' },
+      { jenis: 'langkah', siapa: 'Ketua P3M', teks: 'Menelaah jenis KI, pemegang hak, dan riwayat publikasi.', waktu: '3 hari kerja' },
+      { jenis: 'putusan', siapa: 'Ketua P3M', teks: 'Layak diajukan?', tidak: 'Admin mengirim alasannya lewat email.' },
+      { jenis: 'langkah', siapa: 'Pimpinan STKIP', teks: 'Menandatangani surat pengalihan hak yang dicetak admin dari unggahan pemohon.', waktu: 'Sesuai jadwal pimpinan' },
+      { jenis: 'langkah', siapa: 'Admin', teks: 'Memindai surat, mengajukan permohonan ke DJKI, lalu mencatat nomor dan tanggalnya.', waktu: '2 hari kerja setelah surat lengkap' },
+      { jenis: 'langkah', siapa: 'Admin', teks: 'Memantau pemeriksaan dan meneruskan permintaan perbaikan dari DJKI.', waktu: 'Mengikuti DJKI' },
+      { jenis: 'putusan', siapa: 'DJKI', teks: 'Permohonan diterima?', tidak: 'Admin mengirim alasannya lewat email.' },
+      { jenis: 'langkah', siapa: 'Admin', teks: 'Mengunggah file sertifikat atau surat pencatatan di website. File itu terkirim ke email pemohon.', waktu: '1 hari kerja setelah terbit' },
+      { jenis: 'akhir', teks: 'KI terdaftar.' },
     ],
   },
 ];
@@ -92,7 +110,8 @@ function halamanSop(s) {
     h('h2', { class: 'judul-sop' }, 'Diagram alur'),
     h('p', { class: 'alur-kunci' }, pelaku.map(p => h('span', { class: warnaPelaku(p) }, p))),
     diagramAlur(s.alur),
-    s.id !== 'sop-klaim' && h('p', { style: 'margin-top:24px' }, h('strong', {}, 'Tidak bisa datang? '), `Kabari admin lewat WhatsApp setelah berkas diterima${s.id === 'sop-skripsi' ? ', lalu kirim atau titipkan skripsi berjilidnya' : ''}. Admin mencetak dan melengkapinya, lalu mengirim PDF-nya lewat email.`),
+    s.catatan && h('p', { style: 'margin-top:24px' }, h('strong', {}, s.catatan[0]), s.catatan[1]),
+    !['sop-klaim', 'sop-ki'].includes(s.id) && h('p', { style: 'margin-top:24px' }, h('strong', {}, 'Tidak bisa datang? '), `Kabari admin lewat WhatsApp setelah berkas diterima. Admin mencetak dan melengkapinya, lalu mengirim PDF-nya lewat email.`),
     h('h2', { class: 'judul-sop' }, 'Ajukan sekarang'),
     h('div', { class: 'jajar' }, s.formulir.map(id => FORMULIR.find(f => f.id === id)).map(f =>
       h('a', { class: 'tombol kedua', href: '#' + f.id }, f.nama + (s.formulir.length > 2 && f.surat ? ' ' + f.untuk : '')))))];

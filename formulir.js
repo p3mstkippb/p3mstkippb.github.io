@@ -30,6 +30,15 @@ const IDENTITAS = {
   ],
 };
 
+IDENTITAS.ki = [
+  { id: 'nama', label: 'Nama lengkap', jenis: 'teks' },
+  { id: 'status_pemohon', label: 'Anda sebagai', jenis: 'pilih', pilihan: ['Dosen', 'Mahasiswa'] },
+  { id: 'nomor_induk', label: 'NIM, NIDN, atau NUPTK', jenis: 'teks' },
+  { id: 'prodi', label: 'Program studi', jenis: 'pilih', pilihan: PRODI },
+  { id: 'email', label: 'Email', jenis: 'email' },
+  { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
+];
+
 // Pendaftaran reviewer dan editor dibuka atau ditutup admin lewat halaman admin website.
 const JURNAL = [
   { id: 'penelitian', nama: 'Jurnal penelitian', ringkas: 'Cendekia: Jurnal Ilmiah Pendidikan. Terbit setiap Maret dan September.', alamat: 'https://ejurnal.stkip-pb.ac.id/index.php/cendekia' },
@@ -60,7 +69,77 @@ const PENULIS = [
   { id: 'penulis', label: 'Semua penulis', jenis: 'panjang', bantuan: 'Tulis sesuai urutan pada publikasi, satu nama per baris.' },
 ];
 
+// Sentra KI. wajibJika: isian yang boleh kosong menjadi wajib kalau isian lain bernilai tertentu.
+const PEMEGANG_HAK = ['STKIP Paris Barantai', 'Pencipta, pendesain, atau inventor'];
+const PENANGGUNG_BIAYA = ['Tanpa biaya', 'STKIP Paris Barantai', 'Pemohon'];
+const UMUM_KI = [
+  { id: 'uraian', label: 'Uraian singkat', jenis: 'panjang' },
+  { id: 'asal', label: 'Asal karya', jenis: 'pilih', pilihan: ['Penelitian', 'PkM', 'Skripsi', 'Pembelajaran', 'Lainnya'] },
+  { id: 'dana', label: 'Sumber dana', jenis: 'pilih', pilihan: ['Mandiri', 'STKIP Paris Barantai', 'Hibah'] },
+  { id: 'publikasi', label: 'Sudah dipublikasikan?', jenis: 'pilih', pilihan: ['Belum', 'Sudah'], bantuan: 'Termasuk diunggah ke internet, diseminarkan, atau disampaikan saat ujian skripsi.' },
+  { id: 'rincian_publikasi', label: 'Tanggal dan tempat publikasi', jenis: 'panjang', opsional: true, bantuan: 'Sertakan tautannya jika ada.', wajibJika: { id: 'publikasi', nilai: 'Sudah', teks: 'wajib jika sudah dipublikasikan' } },
+  { id: 'pemegang', label: 'Usulan pemegang hak', jenis: 'pilih', pilihan: PEMEGANG_HAK, bantuan: 'P3M menetapkannya setelah berkas ditelaah.' },
+  { id: 'anggota', label: 'Semua pencipta, pendesain, atau inventor', jenis: 'panjang', bantuan: 'Termasuk Anda, sesuai urutan. Tulis nama sesuai KTP, NIM/NIDN/NUPTK, alamat dan kode pos, email, serta nomor HP.' },
+];
+const KTP_KI = { id: 'ktp', label: 'KTP semua pencipta, pendesain, atau inventor', jenis: 'berkas', terima: PDF, bantuan: 'Gabungkan dalam satu PDF, paling besar 20 MB. Hanya dipakai untuk permohonan ke DJKI.' };
+const PENGALIHAN_KI = { id: 'pengalihan', label: 'Surat pengalihan hak', jenis: 'berkas', terima: PDF, bantuan: 'Pindaian PDF yang sudah ditandatangani dan bermeterai, paling besar 20 MB.', opsional: true, wajibJika: { id: 'pemegang', nilai: 'STKIP Paris Barantai', teks: 'wajib jika pemegang hak STKIP' } };
+
+// Formulir kosong untuk diunduh. Admin dapat menggantinya di halaman admin tanpa mengubah berkas di GitHub.
+const FORMAT_BERKAS = [
+  // Format hibah tidak punya berkas bawaan: tautannya baru tampil setelah admin mengunggahnya.
+  { id: 'hibah-penelitian', untuk: 'hibah-internal', nama: 'Format proposal penelitian', tanpaBawaan: true },
+  { id: 'hibah-pkm', untuk: 'hibah-internal', nama: 'Format proposal pengabdian kepada masyarakat', tanpaBawaan: true },
+  { id: 'ki-pernyataan-ciptaan', untuk: 'ki-hak-cipta', nama: 'Surat pernyataan kepemilikan ciptaan' },
+  { id: 'ki-pengalihan-ciptaan', untuk: 'ki-hak-cipta', nama: 'Surat pengalihan hak cipta' },
+  { id: 'ki-uraian-desain', untuk: 'ki-desain-industri', nama: 'Uraian dan gambar desain industri' },
+  { id: 'ki-pernyataan-desain', untuk: 'ki-desain-industri', nama: 'Surat pernyataan kepemilikan desain industri' },
+  { id: 'ki-pengalihan-desain', untuk: 'ki-desain-industri', nama: 'Surat pengalihan hak desain industri' },
+  { id: 'ki-deskripsi-paten', untuk: 'ki-paten', nama: 'Deskripsi, klaim, dan abstrak paten' },
+  { id: 'ki-pernyataan-invensi', untuk: 'ki-paten', nama: 'Surat pernyataan kepemilikan invensi' },
+  { id: 'ki-pengalihan-paten', untuk: 'ki-paten', nama: 'Surat pengalihan hak atas invensi' },
+];
+
 const FORMULIR = [
+  {
+    id: 'ki-hak-cipta', kode: 'HCP', untuk: 'ki', kelompok: 'Sentra KI', nama: 'Hak cipta',
+    ringkas: 'Untuk buku, modul, karya tulis, video, program komputer, dan ciptaan lain.',
+    biaya: 'Rp0, kecuali lagu dan musik.',
+    siapkan: 'KTP semua pencipta, contoh ciptaan, dan surat pernyataan kepemilikan. Surat pengalihan hak diperlukan jika pemegang haknya STKIP.',
+    isian: [
+      { id: 'judul', label: 'Judul ciptaan', jenis: 'panjang' },
+      { id: 'jenis', label: 'Jenis ciptaan', jenis: 'pilih', pilihan: ['Buku atau modul', 'Karya tulis', 'Video', 'Program komputer', 'Lagu atau musik', 'Lainnya'] },
+      ...UMUM_KI,
+      { id: 'contoh', label: 'Contoh ciptaan', jenis: 'berkas', terima: BUKTI, bantuan: 'PDF, JPG, atau PNG, paling besar 20 MB. Untuk video, lagu, atau program, unggah PDF berisi tangkapan layar dan tautannya.' },
+      { id: 'pernyataan', label: 'Surat pernyataan kepemilikan', jenis: 'berkas', terima: PDF, bantuan: 'Pindaian PDF yang sudah ditandatangani dan bermeterai, paling besar 20 MB.' }, PENGALIHAN_KI, KTP_KI,
+    ],
+  },
+  {
+    id: 'ki-desain-industri', kode: 'DIN', untuk: 'ki', kelompok: 'Sentra KI', nama: 'Desain industri',
+    ringkas: 'Untuk bentuk, konfigurasi, atau komposisi garis dan warna suatu produk.',
+    biaya: 'Satu desain Rp250.000, satu set Rp550.000.',
+    siapkan: 'KTP semua pendesain, uraian dan gambar desain, serta surat pernyataan kepemilikan. Surat pengalihan hak diperlukan jika pemegang haknya STKIP.',
+    isian: [
+      { id: 'judul', label: 'Judul desain', jenis: 'teks', bantuan: 'Nama produknya saja, misalnya meja atau botol. Harus sama di semua berkas.' },
+      { id: 'jumlah', label: 'Jumlah desain', jenis: 'pilih', pilihan: ['Satu desain', 'Satu set'] },
+      ...UMUM_KI,
+      { id: 'uraian_gambar', label: 'Uraian dan gambar desain', jenis: 'berkas', terima: NASKAH },
+      { id: 'pernyataan', label: 'Surat pernyataan kepemilikan', jenis: 'berkas', terima: PDF, bantuan: 'Pindaian PDF yang sudah ditandatangani dan bermeterai, paling besar 20 MB.' }, PENGALIHAN_KI, KTP_KI,
+    ],
+  },
+  {
+    id: 'ki-paten', kode: 'PTN', untuk: 'ki', kelompok: 'Sentra KI', nama: 'Paten dan paten sederhana',
+    ringkas: 'Untuk invensi baru di bidang teknologi, berupa produk atau proses.',
+    biaya: 'Paten Rp350.000 dan pemeriksaan Rp3.500.000. Paten sederhana Rp200.000 dan pemeriksaan Rp500.000.',
+    siapkan: 'KTP semua inventor, deskripsi, klaim, dan abstrak, serta surat pernyataan kepemilikan invensi. Surat pengalihan hak diperlukan jika pemegang haknya STKIP.',
+    isian: [
+      { id: 'judul', label: 'Judul invensi', jenis: 'panjang' },
+      { id: 'jenis', label: 'Jenis paten', jenis: 'pilih', pilihan: ['Paten', 'Paten sederhana'] },
+      ...UMUM_KI,
+      { id: 'deskripsi', label: 'Deskripsi, klaim, dan abstrak', jenis: 'berkas', terima: NASKAH },
+      { id: 'gambar', label: 'Gambar invensi', jenis: 'berkas', terima: PDF, opsional: true },
+      { id: 'pernyataan', label: 'Surat pernyataan kepemilikan invensi', jenis: 'berkas', terima: PDF, bantuan: 'Pindaian PDF yang sudah ditandatangani semua inventor dan bermeterai, paling besar 20 MB.' }, PENGALIHAN_KI, KTP_KI,
+    ],
+  },
   {
     id: 'izin-penelitian', kode: 'IZN', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin penelitian',
     ringkas: 'Untuk skripsi, proyek mata kuliah, mini riset, joint research, dan hibah kompetitif nasional.',
@@ -133,14 +212,14 @@ const FORMULIR = [
   {
     id: 'berkas-skripsi', kode: 'SKR', untuk: 'mahasiswa', kelompok: 'Skripsi', nama: 'Pengumpulan berkas skripsi',
     ringkas: 'Penyerahan berkas lengkap setelah skripsi disahkan.',
-    siapkan: 'Skripsi PDF dan Word, artikel IMRAD, dan lembar pengesahan. Deklarasi Penggunaan AI dilampirkan jika ada.',
+    siapkan: 'Skripsi PDF, artikel IMRAD, dan lembar pengesahan. Skripsi Word dan Deklarasi Penggunaan AI dilampirkan jika ada. Skripsi cetak tidak dikumpulkan.',
     surat: 'Bukti Pengumpulan Berkas Skripsi',
     isian: [
       { id: 'judul', label: 'Judul skripsi', jenis: 'panjang' },
       { id: 'pembimbing', label: 'Pembimbing I dan II', jenis: 'panjang' },
       { id: 'tanggal_ujian', label: 'Tanggal ujian skripsi', jenis: 'tanggal' },
       { id: 'skripsi_pdf', label: 'Skripsi lengkap (PDF)', jenis: 'berkas', terima: PDF },
-      { id: 'skripsi_word', label: 'Skripsi lengkap (Word)', jenis: 'berkas', terima: '.doc,.docx' },
+      { id: 'skripsi_word', label: 'Skripsi lengkap (Word)', jenis: 'berkas', terima: '.doc,.docx', opsional: true },
       { id: 'pengesahan', label: 'Lembar pengesahan bertanda tangan', jenis: 'berkas', terima: BUKTI },
       { id: 'artikel', label: 'Artikel IMRAD', jenis: 'berkas', terima: NASKAH },
       { id: 'deklarasi_ai', label: 'Deklarasi Penggunaan AI', jenis: 'berkas', terima: BUKTI, opsional: true },
@@ -266,4 +345,46 @@ const SURVEI = {
     { id: 'tanggung_jawab', unsur: 'Tanggung jawab', tanya: 'Penyelesaian permohonan atau kendala sampai tuntas' },
   ],
   responden: ['Mahasiswa', 'Dosen', 'Mitra atau umum'],
+};
+
+// ---------- Hibah internal ----------
+
+// Label isian menjadi judul kolom di lembar "Hibah Internal". Isian dengan "samar" boleh dilihat reviewer.
+// Bobot aspek penilaian berjumlah 100 untuk tiap skema. Skor 1 sampai 5 diubah menjadi nilai 20 sampai 100.
+// Aspek di bawah ini hanya nilai awal. Admin dapat mengubahnya di halaman admin, bagian Hibah internal > Kriteria.
+const HIBAH_INTERNAL = {
+  skema: [
+    { id: 'penelitian', kode: 'HPN', nama: 'Penelitian', aspek: [
+      { id: 'masalah', nama: 'Rumusan masalah, tujuan, dan kebaruan', bobot: 25 },
+      { id: 'metode', nama: 'Ketepatan metode penelitian', bobot: 25 },
+      { id: 'pustaka', nama: 'Kajian pustaka dan kemutakhiran referensi', bobot: 15 },
+      { id: 'luaran', nama: 'Luaran dan manfaat', bobot: 20 },
+      { id: 'kelayakan', nama: 'Kelayakan jadwal dan anggaran', bobot: 15 }] },
+    { id: 'pkm', kode: 'HPM', nama: 'Pengabdian kepada masyarakat', aspek: [
+      { id: 'masalah', nama: 'Analisis situasi dan masalah mitra', bobot: 25 },
+      { id: 'metode', nama: 'Ketepatan solusi yang ditawarkan', bobot: 25 },
+      { id: 'pustaka', nama: 'Metode pelaksanaan dan partisipasi mitra', bobot: 20 },
+      { id: 'luaran', nama: 'Luaran dan dampak bagi mitra', bobot: 20 },
+      { id: 'kelayakan', nama: 'Kelayakan jadwal dan anggaran', bobot: 10 }] },
+  ],
+  isian: [
+    { id: 'judul', label: 'Judul', jenis: 'teks', samar: true },
+    { id: 'bidang', label: 'Bidang ilmu', jenis: 'teks', samar: true },
+    { id: 'ringkasan', label: 'Ringkasan', jenis: 'panjang', samar: true, bantuan: 'Paling banyak 300 kata. Jangan menulis nama pengusul, karena ringkasan dibaca reviewer.' },
+    { id: 'mitra', label: 'Mitra', jenis: 'teks', samar: true, skema: 'pkm', bantuan: 'Nama kelompok atau lembaga mitra dan lokasinya.' },
+    { id: 'anggota', label: 'Anggota dosen', jenis: 'panjang', opsional: true, bantuan: 'Nama dan NIDN atau NUPTK, satu orang per baris.' },
+    { id: 'mahasiswa', label: 'Anggota mahasiswa', jenis: 'panjang', opsional: true, bantuan: 'Nama dan NIM, satu orang per baris.' },
+    { id: 'lama', label: 'Lama kegiatan (bulan)', jenis: 'angka', samar: true },
+    { id: 'anggaran', label: 'Anggaran yang diajukan (Rp)', jenis: 'angka', samar: true, bantuan: 'Angka saja, misalnya 5000000.' },
+    { id: 'proposal', label: 'Proposal tanpa identitas', jenis: 'berkas', terima: '.pdf', samar: true, bantuan: 'PDF, paling besar 10 MB. Hapus nama, NIDN, dan logo prodi dari semua halaman, karena berkas ini dibaca reviewer.' },
+    { id: 'pengesahan', label: 'Halaman pengesahan', jenis: 'berkas', terima: '.pdf', bantuan: 'PDF, paling besar 10 MB. Berisi identitas pengusul dan tanda tangan. Hanya dilihat P3M.' },
+  ],
+  skala: ['Sangat kurang', 'Kurang', 'Cukup', 'Baik', 'Sangat baik'],
+  rekomendasi: ['Layak didanai', 'Layak dengan perbaikan', 'Tidak layak'],
+  tahap: [
+    { id: 'proposal', nama: 'Pengajuan proposal' },
+    { id: 'kemajuan', nama: 'Laporan kemajuan' },
+    { id: 'akhir', nama: 'Laporan akhir' },
+  ],
+  batasMB: 10,
 };
