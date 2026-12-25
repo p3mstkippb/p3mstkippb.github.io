@@ -13,9 +13,10 @@ const kirimDosen = data => CONTOH_AKTIF ? contohHibah(data) : kirim({ ...data, t
 const skemaHibah = id => HIBAH_INTERNAL.skema.find(s => s.id === id);
 // Aspek dan bobot yang berlaku, menurut pengaturan admin.
 const aspekHibah = id => (dosen.data?.tahapan || admin.hibah?.tahapan || info?.hibahInternal)?.aspek?.[id] || skemaHibah(id).aspek;
-const formatHibah = () => FORMAT_BERKAS.filter(x => x.untuk === 'hibah-internal' && info?.format[x.id]);
-const daftarFormat = () => formatHibah().length > 0 && [h('p', { style: 'margin-top:16px' }, h('strong', {}, 'Unduh format:')),
-  h('ul', { class: 'langkah' }, formatHibah().map(x => h('li', {}, h('a', { href: alamatFormat(x), target: '_blank', rel: 'noopener' }, x.nama))))];
+// Tanpa tahap: semua format yang sudah diunggah admin.
+const formatHibah = (tahap, skema) => FORMAT_BERKAS.filter(x => x.untuk === 'hibah-internal' && info?.format[x.id] && (!tahap || x.tahap === tahap) && (!skema || x.skema === skema));
+const daftarFormat = (tahap, skema) => formatHibah(tahap, skema).length > 0 && [h('p', { style: 'margin-top:16px' }, h('strong', {}, 'Unduh format:')),
+  h('ul', { class: 'langkah' }, formatHibah(tahap, skema).map(x => h('li', {}, h('a', { href: alamatFormat(x), target: '_blank', rel: 'noopener' }, x.nama))))];
 const isianSkema = id => HIBAH_INTERNAL.isian.filter(x => !x.skema || x.skema === id);
 
 // ---------- Potongan bersama ----------
@@ -142,7 +143,7 @@ function tampilBeranda(wadah, pesan) {
     h('h2', { class: 'judul-sop' }, 'Usulan saya'),
     usulan.length ? h('ul', { class: 'daftar kelola' }, usulan.map(u => baris(u.isian.judul, `${u.nomor}, ${skemaHibah(u.skema).nama}, ${u.status}`, 'Buka', () => tampilUsulan(wadah, u)))) : h('p', {}, 'Belum ada usulan.'),
     h('h2', { class: 'judul-sop' }, 'Ajukan proposal'),
-    tahapan.proposal.buka ? [h('p', {}, `${tahapan.nama || 'Hibah internal'}, periode ${tahapan.periode}. ${teksTahap(tahapan.proposal)}.`), daftarFormat(),
+    tahapan.proposal.buka ? [h('p', {}, `${tahapan.nama || 'Hibah internal'}, periode ${tahapan.periode}. ${teksTahap(tahapan.proposal)}.`), daftarFormat('proposal'),
       h('div', { class: 'jajar', style: 'margin-top:14px' }, HIBAH_INTERNAL.skema.map(s => h('button', { type: 'button', onclick: () => tampilFormUsulan(wadah, s.id) }, s.nama)))]
       : h('p', {}, 'Pengajuan proposal sedang ditutup.'),
     h('div', { class: 'jajar', style: 'margin-top:40px' }, h('button', { type: 'button', class: 'kedua', onclick: () => tampilGantiSandi(wadah) }, 'Ganti kata sandi'),
@@ -211,9 +212,10 @@ function bagianLaporan(wadah, u, tahap) {
   const l = u[tahap], judul = h('h2', { class: 'judul-sop' }, 'Laporan ' + tahap);
   const bisa = u.status === 'Didanai' && (l.status === 'Perlu perbaikan' || (l.status !== 'Diterima' && dosen.data.tahapan[tahap].buka)) && (tahap === 'kemajuan' || u.kemajuan.status === 'Diterima');
   const isi = l.status && rincianData([['Status', l.status], l.catatan && ['Catatan P3M', l.catatan], ['Ringkasan', l.ringkasan], l.luaran && ['Luaran', l.luaran], l.berkas && ['Berkas', tombolUnduh(wadah, u.nomor, tahap, 'Unduh')]]);
-  if (!bisa) return [judul, isi || h('p', {}, tahap === 'akhir' && u.kemajuan.status !== 'Diterima' ? 'Dapat dikirim setelah laporan kemajuan diterima P3M.' : 'Pengirimannya belum dibuka.')];
+  const format = u.status === 'Didanai' && l.status !== 'Diterima' && daftarFormat(tahap, u.skema);
+  if (!bisa) return [judul, isi || h('p', {}, tahap === 'akhir' && u.kemajuan.status !== 'Diterima' ? 'Dapat dikirim setelah laporan kemajuan diterima P3M.' : 'Pengirimannya belum dibuka.'), format];
   const ringkasan = area(l.ringkasan), luaran = area(l.luaran, tahap === 'akhir'), berkas = h('input', { type: 'file', accept: '.pdf', required: !l.berkas });
-  return [judul, isi, formulirSimpan([
+  return [judul, isi, format, formulirSimpan([
     medan(`l-${tahap}-ringkasan`, 'Ringkasan', ringkasan, { bantuan: tahap === 'akhir' ? 'Hasil kegiatan secara singkat.' : 'Yang sudah dikerjakan, kendala, dan rencana berikutnya.' }),
     medan(`l-${tahap}-luaran`, 'Luaran', luaran, { opsional: tahap !== 'akhir', bantuan: 'Misalnya artikel, HKI, atau produk, beserta tautannya.' }),
     medan(`l-${tahap}-berkas`, l.berkas ? 'Berkas laporan (sudah ada, pilih hanya jika diganti)' : 'Berkas laporan', berkas, { bantuan: `PDF, paling besar ${HIBAH_INTERNAL.batasMB} MB. Sertakan laporan penggunaan dana.` }),

@@ -87,8 +87,12 @@ const PENGALIHAN_KI = { id: 'pengalihan', label: 'Surat pengalihan hak', jenis: 
 // Formulir kosong untuk diunduh. Admin dapat menggantinya di halaman admin tanpa mengubah berkas di GitHub.
 const FORMAT_BERKAS = [
   // Format hibah tidak punya berkas bawaan: tautannya baru tampil setelah admin mengunggahnya.
-  { id: 'hibah-penelitian', untuk: 'hibah-internal', nama: 'Format proposal penelitian', tanpaBawaan: true },
-  { id: 'hibah-pkm', untuk: 'hibah-internal', nama: 'Format proposal pengabdian kepada masyarakat', tanpaBawaan: true },
+  { id: 'hibah-penelitian', untuk: 'hibah-internal', skema: 'penelitian', tahap: 'proposal', nama: 'Format proposal penelitian', tanpaBawaan: true },
+  { id: 'hibah-pkm', untuk: 'hibah-internal', skema: 'pkm', tahap: 'proposal', nama: 'Format proposal pengabdian kepada masyarakat', tanpaBawaan: true },
+  { id: 'hibah-penelitian-kemajuan', untuk: 'hibah-internal', skema: 'penelitian', tahap: 'kemajuan', nama: 'Format laporan kemajuan penelitian', tanpaBawaan: true },
+  { id: 'hibah-pkm-kemajuan', untuk: 'hibah-internal', skema: 'pkm', tahap: 'kemajuan', nama: 'Format laporan kemajuan pengabdian kepada masyarakat', tanpaBawaan: true },
+  { id: 'hibah-penelitian-akhir', untuk: 'hibah-internal', skema: 'penelitian', tahap: 'akhir', nama: 'Format laporan akhir penelitian', tanpaBawaan: true },
+  { id: 'hibah-pkm-akhir', untuk: 'hibah-internal', skema: 'pkm', tahap: 'akhir', nama: 'Format laporan akhir pengabdian kepada masyarakat', tanpaBawaan: true },
   { id: 'ki-pernyataan-ciptaan', untuk: 'ki-hak-cipta', nama: 'Surat pernyataan kepemilikan ciptaan' },
   { id: 'ki-pengalihan-ciptaan', untuk: 'ki-hak-cipta', nama: 'Surat pengalihan hak cipta' },
   { id: 'ki-uraian-desain', untuk: 'ki-desain-industri', nama: 'Uraian dan gambar desain industri' },
