@@ -5,6 +5,7 @@ const BAGIAN_ADMIN = {
   hibah: { lembar: 'Hibah Kementerian', nama: 'Info hibah', baru: 'Tambah info hibah' },
 };
 const LAMPIRAN = '.pdf,.doc,.docx,.jpg,.jpeg,.png';
+const FOTO = 'image/jpeg,image/png,image/webp';
 const KATEGORI = ['Panduan', 'SOP', 'Layanan', 'Skripsi', 'Publikasi', 'Kegiatan'];
 const admin = { token: null, data: null, bagian: 'permohonan', draf: null };
 try { admin.token = sessionStorage.getItem('p3m-admin'); } catch {}
@@ -25,6 +26,7 @@ async function contohAdmin(d) {
   if (d.aksi === 'admin-format') { if (d.id) { if (d.lampiran) CONTOH.format[d.id] = { nama: d.lampiran.nama, alamat: '' }; else delete CONTOH.format[d.id]; } return { format: { ...CONTOH.format } }; }
   if (/permohonan|buka|proses/.test(d.aksi)) return contohPermohonan(d);
   const kunci = Object.keys(BAGIAN_ADMIN).find(k => BAGIAN_ADMIN[k].lembar === d.lembar);
+  if (d.foto) d.isi.Foto = 'data:image/jpeg;base64,' + d.foto.data;
   if (d.aksi === 'admin-simpan') d.baris ? CONTOH[kunci][d.baris - 1] = d.isi : CONTOH[kunci].push(d.isi);
   if (d.aksi === 'admin-hapus') CONTOH[kunci].splice(d.baris - 1, 1);
   const semua = k => CONTOH[k].map((x, i) => ({ Tampil: true, ...x, baris: i + 1 }));
@@ -127,6 +129,37 @@ function tampilDaftar(wadah, pesan) {
     tombolKeluar(wadah));
 }
 
+// Foto dikecilkan di peramban sebelum diunggah. Data lokasi dari kamera ikut hilang.
+async function kecilkanFoto(file) {
+  let gambar;
+  try { gambar = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { throw { pesan: 'Foto tidak dapat dibaca. Pakai foto JPG, PNG, atau WebP.' }; }
+  const skala = Math.min(1, 1600 / Math.max(gambar.width, gambar.height));
+  const kanvas = h('canvas', { width: Math.round(gambar.width * skala), height: Math.round(gambar.height * skala) });
+  const kuas = kanvas.getContext('2d');
+  kuas.fillStyle = '#fff'; kuas.fillRect(0, 0, kanvas.width, kanvas.height);
+  kuas.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
+  gambar.close();
+  return { nama: 'Foto ' + file.name.replace(/\.[^.]*$/, '').slice(0, 100) + '.jpg', data: kanvas.toDataURL('image/jpeg', 0.82).split(',')[1] };
+}
+
+// Pilihan foto dengan pratinjau. Foto lama tetap dipakai sampai diganti atau dihapus.
+function isianFoto(draf) {
+  const pilih = h('input', { type: 'file', accept: FOTO, id: 'a-foto', onchange: pratinjau });
+  const tampil = h('div', { class: 'pratinjau' });
+  const hapus = h('button', { type: 'button', class: 'polos', onclick: () => { pilih.value = ''; draf.isi.Foto = ''; adaIsian = true; pratinjau(); } }, 'Hapus foto');
+  let sementara;
+  function pratinjau() {
+    if (sementara) URL.revokeObjectURL(sementara);
+    sementara = pilih.files[0] && URL.createObjectURL(pilih.files[0]);
+    const alamat = sementara || alamatFoto(draf.isi, 800);
+    tampil.replaceChildren(...(alamat ? [h('img', { src: alamat, alt: 'Pratinjau foto' }), hapus] : []));
+  }
+  pratinjau();
+  return [pilih, h('div', { class: 'isian' }, h('label', { for: 'a-foto' }, 'Foto', h('span', {}, ' (boleh kosong)')),
+    h('p', { class: 'bantuan' }, 'JPG, PNG, atau WebP. Ukurannya dikecilkan otomatis. Tanpa foto, yang tampil gambar gunung, pantai, dan kampus. Foto dapat dilihat siapa saja, jadi pastikan orang di dalamnya setuju.'), pilih, tampil)];
+}
+
 function tampilIsian(wadah, draf) {
   const b = BAGIAN_ADMIN[draf.bagian], isi = draf.isi, hibah = draf.bagian === 'hibah';
   const kontrol = {};
@@ -138,6 +171,7 @@ function tampilIsian(wadah, draf) {
     if (el.type !== 'file') el.value = isi[kunci] || '';
     return h('div', { class: 'isian' }, h('label', { for: id }, label), bantuan && h('p', { class: 'bantuan' }, bantuan), el);
   };
+  const [pilihFoto, bagianFoto] = hibah ? [] : isianFoto(draf);
   const isian = [
     baris('Judul', 'Judul', h('input', { required: true, maxlength: 300 })),
     baris('Tanggal', 'Tanggal', h('input', { type: 'date', required: true })),
@@ -151,6 +185,7 @@ function tampilIsian(wadah, draf) {
       h('datalist', { id: 'pilihan-kategori' }, KATEGORI.map(k => h('option', { value: k }))),
     ],
     baris('Isi', 'Isi', h('textarea', { rows: 8, maxlength: 20000 })),
+    bagianFoto,
     baris('Lampiran', 'Lampiran', h('input', { type: 'file', accept: LAMPIRAN }), `PDF, Word, JPG, atau PNG, paling besar ${BATAS_MB} MB. Lampiran dapat dibuka siapa saja.`),
     baris('Tautan', 'Atau tautan', h('input', { type: 'url', maxlength: 500, placeholder: 'https://' }), 'Kalau lampiran dipilih, tautan ini diganti otomatis.'),
     baris('Tampil', 'Tampilkan di website', h('input', { type: 'checkbox' })),
@@ -170,18 +205,19 @@ function tampilIsian(wadah, draf) {
   function selesaiEdit() { admin.draf = null; adaIsian = false; }
   function tampilDaftarAtauMuat(pesan) { admin.data ? tampilDaftar(wadah, pesan) : muatAdmin(wadah); }
   function bacaIsian() {
-    return Object.fromEntries(Object.entries(kontrol).filter(([k]) => k !== 'Lampiran').map(([k, el]) => [k, el.type === 'checkbox' ? el.checked : el.value.trim()]));
+    return Object.fromEntries([!hibah && ['Foto', isi.Foto || '']].filter(Boolean).concat(Object.entries(kontrol).filter(([k]) => k !== 'Lampiran').map(([k, el]) => [k, el.type === 'checkbox' ? el.checked : el.value.trim()])));
   }
 
   async function jalankan(data, pesan) {
     const tombol = [simpan, batal, hapus].filter(Boolean);
     tombol.forEach(t => { t.disabled = true; });
     kabar.replaceChildren(h('p', { style: 'margin-top:16px' }, 'Menyimpan. Jangan tutup halaman ini.'));
-    draf.isi = bacaIsian();
+    Object.assign(isi, bacaIsian());
     try {
       const file = data.aksi === 'admin-simpan' && kontrol.Lampiran.files[0];
+      const foto = data.aksi === 'admin-simpan' && pilihFoto?.files[0] ? await kecilkanFoto(pilihFoto.files[0]) : undefined;
       const lampiran = file ? { nama: file.name, data: await keBase64(file) } : undefined;
-      admin.data = await kirimAdmin({ ...data, lembar: b.lembar, baris: draf.baris, judulLama: draf.judulLama, isi: draf.isi, lampiran });
+      admin.data = await kirimAdmin({ ...data, lembar: b.lembar, baris: draf.baris, judulLama: draf.judulLama, isi: bacaIsian(), lampiran, foto });
       selesaiEdit();
       admin.bagian = draf.bagian;
       const tampil = k => admin.data[k].filter(x => x.Tampil);
