@@ -1,4 +1,6 @@
 const CONTOH_AKTIF = !ALAMAT_API;
+// Letak berkas website ini. Halamannya boleh dibuka dari alamat lain, misalnya server kampus, sedangkan gambar dan formulir tetap diambil dari sini.
+const ASAL = new URL('.', document.currentScript.src).href;
 const MB = 1024 * 1024, BATAS_MB = 20;
 const isi = document.getElementById('isi');
 let info = null;        // { pengumuman, hibah }
@@ -109,7 +111,7 @@ const halamanLayanan = (siapa, pengantar) => [h('section', { class: 'pita' }, ke
   [...new Set(untuk(siapa).map(f => f.kelompok))].map(k =>
     h('div', { class: 'kelompok' }, h('h2', {}, k), daftarLayanan(untuk(siapa).filter(f => f.kelompok === k)))))];
 
-const alamatFormat = x => info?.format[x.id]?.alamat || x.id + '.docx';
+const alamatFormat = x => info?.format[x.id]?.alamat || ASAL + x.id + '.docx';
 
 function halamanKi() {
   return [h('section', { class: 'pita' }, kepala('Sentra KI', 'Pendaftaran kekayaan intelektual dosen dan mahasiswa ke DJKI melalui P3M. Tidak perlu akun.'),
@@ -171,8 +173,9 @@ const HALAMAN = {
   beranda: () => {
     const nomor = h('input', { id: 'nomor-beranda', autocomplete: 'off', required: true, placeholder: 'IZN-2612-AB3CD' });
     return [
-      h('section', { class: 'sampul' }, h('img', { src: 'pesisir.svg', alt: 'Ilustrasi Gunung Bamega, pesisir Kotabaru, dan gedung kampus STKIP Paris Barantai' }),
+      h('section', { class: 'sampul' }, h('img', { src: ASAL + 'pesisir.svg', alt: 'Ilustrasi Gunung Bamega, pesisir Kotabaru, dan gedung kampus STKIP Paris Barantai' }),
         h('div', {}, h('h1', { tabindex: -1 }, 'Pusat Penelitian dan Pengabdian kepada Masyarakat'),
+          h('img', { class: 'slogan', src: ASAL + 'slogan.svg', width: 400, height: 35, alt: 'Berkarya. Bermakna. Berdampak.' }),
           h('p', {}, 'Layanan surat, hibah, dan kekayaan intelektual untuk mahasiswa dan dosen STKIP Paris Barantai.'),
           h('a', { class: 'tombol emas', href: '#layanan' }, 'Ajukan layanan'))),
       h('div', { class: 'pintasan' }, PINTASAN.map(([alamat, nama, teks]) => h('a', { href: '#' + alamat }, ikon(alamat), h('h2', {}, nama), h('p', {}, teks)))),
@@ -543,6 +546,7 @@ function tampilkan(pindah) {
   adaIsian = false;
   bukaMenu(false);
   document.getElementById('wa').hidden = alamat === 'admin';
+  document.getElementById('slogan-logo')?.toggleAttribute('hidden', alamat === 'beranda'); // di beranda slogannya sudah besar; index.html lama belum memilikinya
   isi.replaceChildren(...(HALAMAN[alamat] ? HALAMAN[alamat]()
     : f?.untuk === 'jurnal' ? halamanDaftarJurnal(f, ...pilihan)
     : f ? halamanFormulir(f)

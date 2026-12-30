@@ -288,7 +288,7 @@ function tombolWa(r, emailTerkirim) {
   const nomor = isi('Nomor WhatsApp').replace(/\D/g, '').replace(/^0/, '62');
   if (!dikabari || !/^62\d{8,13}$/.test(nomor)) return null;
   const pesan = `Yth. ${r.isian[0].nilai}, ada kabar terbaru untuk ${r.layanan} nomor ${r.nomor}. `
-    + (emailTerkirim === false ? 'Silakan buka menu Cek status' : 'Silakan periksa email Anda, termasuk folder spam, atau buka menu Cek status') + ' di https://p3mstkippb.github.io/#status. Terima kasih. P3M STKIP Paris Barantai';
+    + (emailTerkirim === false ? 'Silakan buka menu Cek status' : 'Silakan periksa email Anda, termasuk folder spam, atau buka menu Cek status') + ` di ${location.origin}${location.pathname}#status. Terima kasih. P3M STKIP Paris Barantai`;
   return h('p', { style: 'margin-top:16px' }, h('a', { class: 'tombol kedua', href: `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`, target: '_blank', rel: 'noopener' }, 'Kabari lewat WhatsApp'));
 }
 
@@ -455,7 +455,7 @@ function tampilFormat(wadah, format, pesan) {
       muatFormat(wadah, { id: x.id, lampiran: { nama: f.name, data: await keBase64(f) } }, `${x.nama} sudah diganti.`);
     } });
     return h('div', { class: 'isian' }, h('h3', {}, x.nama),
-      h('p', { class: 'bantuan' }, format[x.id] ? 'Dipakai sekarang: ' + format[x.id].nama : x.tanpaBawaan ? 'Belum ada berkas.' : 'Dipakai sekarang: formulir bawaan.', (format[x.id] || !x.tanpaBawaan) && [h('br'), h('a', { href: format[x.id]?.alamat || x.id + '.docx', target: '_blank', rel: 'noopener' }, 'Buka')]), file,
+      h('p', { class: 'bantuan' }, format[x.id] ? 'Dipakai sekarang: ' + format[x.id].nama : x.tanpaBawaan ? 'Belum ada berkas.' : 'Dipakai sekarang: formulir bawaan.', (format[x.id] || !x.tanpaBawaan) && [h('br'), h('a', { href: format[x.id]?.alamat || ASAL + x.id + '.docx', target: '_blank', rel: 'noopener' }, 'Buka')]), file,
       format[x.id] && h('p', { style: 'margin-top:8px' }, h('button', { type: 'button', class: 'polos', onclick: () => muatFormat(wadah, { id: x.id }, x.tanpaBawaan ? `${x.nama} sudah diturunkan.` : `${x.nama} kembali memakai formulir bawaan.`) }, x.tanpaBawaan ? 'Turunkan dari website' : 'Kembalikan ke formulir bawaan')));
   };
   ganti(wadah, kepala('Halaman admin'), pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)), tabAdmin(wadah),
