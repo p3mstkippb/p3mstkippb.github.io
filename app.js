@@ -374,7 +374,7 @@ function halamanSurvei() {
 }
 
 function halamanInfo(x) {
-  const tautan = /^https?:\/\//i.test(x.Tautan) && x.Tautan;
+  const [tautan, sumber] = [x.Tautan, x.Sumber].map(t => /^https?:\/\//i.test(t) && t);
   const teks = `${x.Judul}\n${location.href}`, foto = gambarFoto(x, 1600, 'Foto pengumuman: ' + x.Judul);
   return [h('article', { class: 'pita sempit' },
     h('p', { class: 'meta' }, [tanggal(x.Tanggal), x.Jenis && 'Hibah ' + x.Jenis.toLowerCase(), x.Kategori, x.Penyelenggara, x.Untuk && 'Untuk ' + x.Untuk.toLowerCase()].filter(Boolean).join(', ')),
@@ -382,7 +382,8 @@ function halamanInfo(x) {
     x['Batas waktu'] && h('p', { style: 'margin-top:12px' }, sisaWaktu(x['Batas waktu'])),
     foto && h('div', { class: 'foto-besar' }, foto),
     h('div', { class: 'artikel' }, x.Isi),
-    h('div', { class: 'jajar' }, tautan && h('a', { class: 'tombol', href: tautan, target: '_blank', rel: 'noopener' }, 'Buka tautan atau lampiran'),
+    h('div', { class: 'jajar' }, tautan && h('a', { class: 'tombol', href: tautan, target: '_blank', rel: 'noopener' }, 'Buka lampiran'),
+      sumber && h('a', { class: 'tombol' + (tautan ? ' kedua' : ''), href: sumber, target: '_blank', rel: 'noopener' }, 'Buka website sumber'),
       h('a', { class: 'tombol kedua', href: 'https://wa.me/?text=' + encodeURIComponent(teks), target: '_blank', rel: 'noopener' }, 'Bagikan ke WhatsApp')))];
 }
 

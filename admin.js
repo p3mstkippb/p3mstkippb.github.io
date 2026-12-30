@@ -171,6 +171,11 @@ function tampilIsian(wadah, draf) {
     if (el.type !== 'file') el.value = isi[kunci] || '';
     return h('div', { class: 'isian' }, h('label', { for: id }, label), bantuan && h('p', { class: 'bantuan' }, bantuan), el);
   };
+  // Alamat yang disalin tanpa https:// dilengkapi sendiri.
+  const isianAlamat = () => h('input', { type: 'url', maxlength: 500, placeholder: 'https://', onchange: e => {
+    const t = e.target.value.trim();
+    if (t && !/^[a-z][a-z\d+.-]*:/i.test(t)) e.target.value = 'https://' + t;
+  } });
   const [pilihFoto, bagianFoto] = hibah ? [] : isianFoto(draf);
   const isian = [
     baris('Judul', 'Judul', h('input', { required: true, maxlength: 300 })),
@@ -187,7 +192,8 @@ function tampilIsian(wadah, draf) {
     baris('Isi', 'Isi', h('textarea', { rows: 8, maxlength: 20000 })),
     bagianFoto,
     baris('Lampiran', 'Lampiran', h('input', { type: 'file', accept: LAMPIRAN }), `PDF, Word, JPG, atau PNG, paling besar ${BATAS_MB} MB. Lampiran dapat dibuka siapa saja.`),
-    baris('Tautan', 'Atau tautan', h('input', { type: 'url', maxlength: 500, placeholder: 'https://' }), 'Kalau lampiran dipilih, tautan ini diganti otomatis.'),
+    baris('Tautan', 'Atau tautan lampiran', isianAlamat(), 'Misalnya berkas di Google Drive. Kalau lampiran dipilih, tautan ini diganti otomatis.'),
+    baris('Sumber', 'Tautan website sumber (boleh kosong)', isianAlamat(), 'Halaman asli tempat informasi ini berasal, misalnya laman kementerian.'),
     baris('Tampil', 'Tampilkan di website', h('input', { type: 'checkbox' })),
     !hibah && baris('Sematkan', 'Sematkan di urutan teratas', h('input', { type: 'checkbox' })),
   ];
