@@ -25,7 +25,7 @@ const CONTOH = {
   ],
   hibah: [
     { Jenis: 'Internal', Tanggal: '2026-12-22', Judul: 'Penjaringan proposal hibah internal', Penyelenggara: 'P3M (contoh)', Untuk: 'Dosen', 'Batas waktu': '2027-02-26', Isi: 'Ringkasan syarat dan jadwal hibah internal ditulis di sini.', Tautan: '' },
-    { Jenis: 'Eksternal', Tanggal: '2026-12-20', Judul: 'Sosialisasi hibah penelitian dan pengabdian', Penyelenggara: 'Kementerian (contoh)', Untuk: 'Dosen', 'Batas waktu': '2027-01-29', Isi: 'Ringkasan syarat, skema, dan jadwal dari kementerian ditulis di sini.', Tautan: '', Sumber: 'https://bima.kemdiktisaintek.go.id/' },
+    { Jenis: 'Eksternal', Tanggal: '2026-12-20', Judul: 'Sosialisasi hibah penelitian dan pengabdian', Penyelenggara: 'Kementerian (contoh)', Untuk: 'Dosen', 'Batas waktu': '2027-01-29', Isi: 'Ringkasan syarat, skema, dan jadwal dari kementerian ditulis di sini.', Tautan: '', Sumber: 'https://bima.kemdiktisaintek.go.id/', 'Judul sumber': 'Login BIMA' },
     { Jenis: 'Eksternal', Tanggal: '2026-12-05', Judul: 'Program kreativitas dan riset mahasiswa', Penyelenggara: 'Kementerian (contoh)', Untuk: 'Mahasiswa', 'Batas waktu': '2027-02-15', Isi: 'Ringkasan ketentuan program ditulis di sini.', Tautan: '' },
     { Jenis: 'Eksternal', Tanggal: '2026-10-12', Judul: 'Bantuan publikasi ilmiah', Penyelenggara: 'Kementerian (contoh)', Untuk: 'Dosen', 'Batas waktu': '2026-11-30', Isi: 'Contoh info yang batas waktunya sudah lewat.', Tautan: '' },
   ],

@@ -193,7 +193,9 @@ function tampilIsian(wadah, draf) {
     bagianFoto,
     baris('Lampiran', 'Lampiran', h('input', { type: 'file', accept: LAMPIRAN }), `PDF, Word, JPG, atau PNG, paling besar ${BATAS_MB} MB. Lampiran dapat dibuka siapa saja.`),
     baris('Tautan', 'Atau tautan lampiran', isianAlamat(), 'Misalnya berkas di Google Drive. Kalau lampiran dipilih, tautan ini diganti otomatis.'),
+    baris('Judul lampiran', 'Judul tombol lampiran (boleh kosong)', h('input', { maxlength: 60, placeholder: 'Buka lampiran' }), 'Misalnya: Panduan Penelitian.'),
     baris('Sumber', 'Tautan website sumber (boleh kosong)', isianAlamat(), 'Halaman asli tempat informasi ini berasal, misalnya laman kementerian.'),
+    baris('Judul sumber', 'Judul tombol website sumber (boleh kosong)', h('input', { maxlength: 60, placeholder: 'Buka website sumber' }), 'Misalnya: Login BIMA.'),
     baris('Tampil', 'Tampilkan di website', h('input', { type: 'checkbox' })),
     !hibah && baris('Sematkan', 'Sematkan di urutan teratas', h('input', { type: 'checkbox' })),
   ];

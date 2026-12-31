@@ -382,8 +382,8 @@ function halamanInfo(x) {
     x['Batas waktu'] && h('p', { style: 'margin-top:12px' }, sisaWaktu(x['Batas waktu'])),
     foto && h('div', { class: 'foto-besar' }, foto),
     h('div', { class: 'artikel' }, x.Isi),
-    h('div', { class: 'jajar' }, tautan && h('a', { class: 'tombol', href: tautan, target: '_blank', rel: 'noopener' }, 'Buka lampiran'),
-      sumber && h('a', { class: 'tombol' + (tautan ? ' kedua' : ''), href: sumber, target: '_blank', rel: 'noopener' }, 'Buka website sumber'),
+    h('div', { class: 'jajar' }, tautan && h('a', { class: 'tombol', href: tautan, target: '_blank', rel: 'noopener' }, x['Judul lampiran'] || 'Buka lampiran'),
+      sumber && h('a', { class: 'tombol' + (tautan ? ' kedua' : ''), href: sumber, target: '_blank', rel: 'noopener' }, x['Judul sumber'] || 'Buka website sumber'),
       h('a', { class: 'tombol kedua', href: 'https://wa.me/?text=' + encodeURIComponent(teks), target: '_blank', rel: 'noopener' }, 'Bagikan ke WhatsApp')))];
 }
 
