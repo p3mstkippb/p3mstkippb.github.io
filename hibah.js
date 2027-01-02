@@ -119,8 +119,10 @@ function tampilGantiSandi(wadah, wajib) {
       dosen.data = await kirimDosen({ aksi: 'hibah-sandi', lama: lama.value, baru: baru.value });
       tampilBeranda(wadah, 'Kata sandi sudah diganti.');
     }, g => g.kode === 'sesi' && dosenHabis(wadah, g), !wajib && kembali(wadah)));
+  if (!wajib) balikDosen(wadah);
 }
 
+const balikDosen = wadah => aturBalik(wadah, 'Kembali ke usulan saya', () => tampilBeranda(wadah));
 const kembali = wadah => h('button', { type: 'button', class: 'kedua', onclick: () => { adaIsian = false; tampilBeranda(wadah); } }, 'Kembali');
 
 // ---------- Beranda dosen ----------
@@ -179,6 +181,7 @@ function tampilFormUsulan(wadah, skema, u) {
       dosen.data = await kirimDosen({ aksi: 'hibah-kirim', nomor });
       tampilBeranda(wadah, `Usulan ${nomor} sudah terkirim ke P3M.`);
     }, g => dosenHabis(wadah, g), h('button', { type: 'button', class: 'kedua', onclick: () => { adaIsian = false; muatBeranda(wadah); } }, 'Batal')));
+  balikDosen(wadah);
 }
 
 function tombolUnduh(wadah, nomor, kolom, teks) {
@@ -197,8 +200,7 @@ function tombolUnduh(wadah, nomor, kolom, teks) {
 function tampilUsulan(wadah, u) {
   const { tahapan } = dosen.data;
   const bisaDiubah = u.status === 'Perlu perbaikan' || (u.status === 'Draf' && tahapan.proposal.buka);
-  ganti(wadah, h('p', { class: 'meta' }, h('button', { type: 'button', class: 'polos', onclick: () => tampilBeranda(wadah) }, 'Kembali')),
-    kepala(u.isian.judul, `${u.nomor}, ${u.hibah || 'Hibah internal'}, ${skemaHibah(u.skema).nama}, periode ${u.periode}`),
+  ganti(wadah, kepala(u.isian.judul, `${u.nomor}, ${u.hibah || 'Hibah internal'}, ${skemaHibah(u.skema).nama}, periode ${u.periode}`),
     h('div', { class: 'kotak' }, h('p', { class: 'nomor' }, u.status), u.dana && h('p', {}, 'Dana disetujui: ', h('strong', {}, rupiah(u.dana))), u.nilai && h('p', {}, 'Nilai rata-rata reviewer: ' + u.nilai),
       u.catatan && h('p', { class: 'teks' }, 'Catatan P3M: ' + u.catatan),
       bisaDiubah && h('button', { type: 'button', style: 'margin-top:16px', onclick: () => tampilFormUsulan(wadah, u.skema, u) }, u.status === 'Draf' ? 'Lanjutkan pengisian' : 'Perbaiki usulan')),
@@ -206,6 +208,7 @@ function tampilUsulan(wadah, u) {
     ['Didanai', 'Selesai'].includes(u.status) && ['kemajuan', 'akhir'].map(t => bagianLaporan(wadah, u, t)),
     h('h2', { class: 'judul-sop' }, 'Isi usulan'),
     rincianData(isianSkema(u.skema).map(x => [x.label, x.jenis === 'berkas' ? u.berkas.includes(x.id) && tombolUnduh(wadah, u.nomor, x.id, 'Unduh') : x.id === 'anggaran' ? rupiah(u.isian[x.id]) : u.isian[x.id]])));
+  balikDosen(wadah);
 }
 
 function bagianLaporan(wadah, u, tahap) {
@@ -250,6 +253,7 @@ function tampilNilai(wadah, t) {
       dosen.data = await kirimDosen({ aksi: 'hibah-nilai', nomor: t.nomor, skor: baca(), rekomendasi: rekomendasi.value, komentar: komentar.value, catatan: catatan.value });
       tampilBeranda(wadah, 'Penilaian sudah terkirim. Anda masih dapat mengubahnya sampai hasil diputuskan.');
     }, g => dosenHabis(wadah, g), kembali(wadah)));
+  balikDosen(wadah);
 }
 
 // ---------- Admin ----------
@@ -349,6 +353,7 @@ function tampilFormAkun(wadah, a) {
         try { selesai(await kirimAdmin({ aksi: 'admin-hibah-sandi', id: a.id })); }
         catch (g) { if (!sesiHabis(wadah, g)) { kabar.replaceChildren(kotakGalat(g)); e.target.disabled = false; } }
       } }, 'Buat kata sandi baru')]), kabar);
+  aturBalik(wadah, 'Kembali ke akun dosen', () => tampilKelolaHibah(wadah));
 }
 
 async function bukaUsulan(wadah, nomor) {
@@ -386,12 +391,12 @@ function tampilKelolaUsulan(wadah, r, pesan) {
     Didanai: () => [laporan('kemajuan'), laporan('akhir')],
   }[r.status]?.();
 
-  ganti(wadah, h('p', { class: 'meta' }, h('button', { type: 'button', class: 'polos', onclick: () => muatKelolaHibah(wadah) }, 'Kembali ke daftar')),
-    kepala(r.isian[0].nilai, `${r.nomor}, ${r.hibah || 'Hibah internal'}, ${skemaHibah(r.skema).nama}, periode ${r.periode}, dikirim ${r.waktu} WITA`), kotakBerhasil(pesan),
+  ganti(wadah, kepala(r.isian[0].nilai, `${r.nomor}, ${r.hibah || 'Hibah internal'}, ${skemaHibah(r.skema).nama}, periode ${r.periode}, dikirim ${r.waktu} WITA`), kotakBerhasil(pesan),
     rincianData([['Status', r.status], ['Pengusul', `${r.nama} (${r.id})`], ['Program studi', r.prodi], ['Email', r.email], r.nilai && lengkap && ['Nilai rata-rata', r.nilai], r.dana && ['Dana disetujui', rupiah(r.dana)], r.catatan && ['Catatan P3M', r.catatan],
       ...r.isian.slice(1).map(x => [x.label, x.nilai && (x.berkas ? tautanAman(x.nilai, 'Buka berkas') : x.rupiah ? rupiah(x.nilai) : x.nilai)])]),
     r.reviewer.length > 0 && [h('h2', { class: 'judul-sop' }, 'Penilaian'), r.reviewer.map((x, i) => rincianData([[`Reviewer ${i + 1}`, x.nama],
       ...(x.penilaian ? [['Nilai', `${x.penilaian.nilai} (${x.penilaian.skor.map(a => `${a.nama}: ${a.skor}`).join('; ')})`], ['Rekomendasi', x.penilaian.rekomendasi], ['Komentar', x.penilaian.komentar], x.penilaian.catatan && ['Catatan untuk P3M', x.penilaian.catatan]] : [['Penilaian', 'Belum masuk']])]))],
     ['kemajuan', 'akhir'].map(t => r[t].status && [h('h2', { class: 'judul-sop' }, 'Laporan ' + t), rincianData([['Status', r[t].status], ['Ringkasan', r[t].ringkasan], ['Luaran', r[t].luaran], ['Berkas', tautanAman(r[t].berkas, 'Buka berkas')], r[t].catatan && ['Catatan P3M', r[t].catatan]])]),
     pilihanTindakan && [pilihanTindakan].flat(Infinity).some(Boolean) && [h('h2', { style: 'margin:32px auto 14px' }, 'Tindakan'), pilihanTindakan]);
+  aturBalik(wadah, 'Kembali ke daftar usulan', () => muatKelolaHibah(wadah));
 }

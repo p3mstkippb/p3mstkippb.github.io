@@ -18,9 +18,9 @@ const alurSurat = (mulai, cetak, akhir, surat = 'surat') => [
 
 const SOP = [
   {
-    id: 'sop-izin', kode: 'SOP-P3M-01', nama: 'Surat izin penelitian dan PkM', formulir: ['izin-penelitian', 'izin-pkm'],
-    syarat: ['Proposal penelitian atau PkM (PDF)', 'Surat pengantar ketua program studi (PDF), jika ada'],
-    alur: alurSurat(MULAI('Mengisi formulir di website dan mengunggah berkas.'), 'Mengunduh surat dari Cek status, mencetaknya, lalu membawanya ke P3M.', 'Pemohon menyerahkan surat kepada lembaga tujuan atau mitra.'),
+    id: 'sop-izin', kode: 'SOP-P3M-01', nama: 'Surat permohonan izin dan surat izin', formulir: ['permohonan-izin-penelitian', 'permohonan-izin-pkm', 'permohonan-izin-penelitian-dosen', 'permohonan-izin-pkm-dosen', 'izin-kampus'],
+    syarat: ['Mahasiswa: proposal penelitian atau PkM (PDF) dan surat pengantar ketua program studi (PDF), jika ada', 'Dosen: proposal penelitian atau PkM (PDF), jika ada', 'Meneliti di STKIP Paris Barantai: proposal penelitian (PDF) dan, untuk pihak luar, surat pengantar instansi (PDF)', 'Nama anggota tim beserta NIM, NIDN, atau NUPTK, jika ada'],
+    alur: alurSurat(MULAI('Mengisi formulir di website dan mengunggah berkas.'), 'Mengunduh surat dari Cek status, mencetaknya, lalu membawanya ke P3M.', 'Surat permohonan izin diserahkan kepada lembaga tujuan atau mitra, lalu pemohon mengajukan surat tugas setelah diizinkan. Surat izin dipakai selama meneliti di STKIP Paris Barantai.'),
   },
   {
     id: 'sop-plagiasi', kode: 'SOP-P3M-02', nama: 'Surat bebas plagiasi', formulir: ['bebas-plagiasi'],
@@ -34,7 +34,7 @@ const SOP = [
   },
   {
     id: 'sop-tugas', kode: 'SOP-P3M-04', nama: 'Surat tugas penelitian dan PkM', formulir: ['tugas-penelitian-mahasiswa', 'tugas-pkm-mahasiswa', 'tugas-penelitian-dosen', 'tugas-pkm-dosen'],
-    syarat: ['Daftar anggota tim beserta NIM, NIDN, atau NUPTK', 'Proposal atau undangan mitra, jika ada'],
+    syarat: ['Sudah mendapat izin dari tempat penelitian atau mitra', 'Daftar anggota tim beserta NIM, NIDN, atau NUPTK', 'Proposal atau undangan mitra, jika ada'],
     alur: alurSurat(MULAI('Mengisi formulir di website dan mengunggah berkas.'), 'Mengunduh surat dari Cek status, mencetaknya, lalu membawanya ke P3M.', 'Kegiatan dilaksanakan dan hasilnya dilaporkan ke P3M.'),
   },
   {
@@ -105,7 +105,7 @@ const daftarSop = () => h('div', { class: 'layanan' }, SOP.map(s => h('a', { hre
 function halamanSop(s) {
   const pelaku = [...new Set(s.alur.map(x => x.siapa).filter(Boolean))];
   return [h('section', { class: 'pita sempit' },
-    h('p', { class: 'meta' }, h('a', { href: '#sop' }, 'Semua SOP')), kepala(s.nama, s.kode),
+    kepala(s.nama, s.kode),
     h('h2', { class: 'judul-sop' }, 'Yang disiapkan'), h('ul', { class: 'langkah' }, s.syarat.map(t => h('li', {}, t))),
     h('h2', { class: 'judul-sop' }, 'Diagram alur'),
     h('p', { class: 'alur-kunci' }, pelaku.map(p => h('span', { class: warnaPelaku(p) }, p))),
@@ -114,5 +114,5 @@ function halamanSop(s) {
     !['sop-klaim', 'sop-ki'].includes(s.id) && h('p', { style: 'margin-top:24px' }, h('strong', {}, 'Tidak bisa datang? '), `Kabari admin lewat WhatsApp setelah berkas diterima. Admin mencetak dan melengkapinya, lalu mengirim PDF-nya lewat email.`),
     h('h2', { class: 'judul-sop' }, 'Ajukan sekarang'),
     h('div', { class: 'jajar' }, s.formulir.map(id => FORMULIR.find(f => f.id === id)).map(f =>
-      h('a', { class: 'tombol kedua', href: '#' + f.id }, f.nama + (s.formulir.length > 2 && f.surat ? ' ' + f.untuk : '')))))];
+      h('a', { class: 'tombol kedua', href: '#' + f.id }, f.nama + (s.formulir.length > 2 && f.surat && f.untuk !== 'umum' ? ' ' + f.untuk : '')))))];
 }

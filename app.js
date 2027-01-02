@@ -105,7 +105,7 @@ const daftarLayanan = daftar => h('div', { class: 'layanan' }, daftar.map(f =>
   h('a', { href: '#' + f.id }, h('h3', {}, f.nama), h('p', {}, f.ringkas))));
 
 const kepala = (judul, pengantar) => h('div', { class: 'judul-halaman' }, h('h1', { tabindex: -1 }, judul), pengantar && h('p', { class: 'pengantar' }, pengantar));
-const untuk = siapa => FORMULIR.filter(f => f.untuk === siapa);
+const untuk = siapa => FORMULIR.filter(f => !f.ganti && (f.untuk === siapa || f.juga?.includes(siapa)));
 
 const halamanLayanan = (siapa, pengantar) => [h('section', { class: 'pita' }, kepala('Layanan ' + siapa, pengantar),
   [...new Set(untuk(siapa).map(f => f.kelompok))].map(k =>
@@ -138,7 +138,7 @@ const HIBAH = {
 };
 
 const halamanHibah = jenis => [h('section', { class: 'pita' },
-  h('p', { class: 'meta' }, h('a', { href: '#hibah' }, 'Semua hibah')), kepala('Hibah ' + jenis.toLowerCase(), HIBAH[jenis]),
+  kepala('Hibah ' + jenis.toLowerCase(), HIBAH[jenis]),
   h('div', {}, daftarInfo(info?.hibah.filter(x => x.Jenis === jenis), jenis === 'Internal' ? 'Belum ada pengumuman hibah internal.' : 'Belum ada hibah eksternal yang dibuka.')),
   jenis === 'Internal' && bagianHibahInternal())];
 
@@ -158,8 +158,8 @@ function ikon(nama) {
 }
 
 const PINTASAN = [
-  ['mahasiswa', 'Mahasiswa', 'Surat izin, bebas plagiasi, berkas skripsi'],
-  ['dosen', 'Dosen', 'Surat tugas dan klaim publikasi'],
+  ['mahasiswa', 'Mahasiswa', 'Permohonan izin, surat izin, surat tugas, skripsi'],
+  ['dosen', 'Dosen', 'Permohonan izin, surat izin, surat tugas, klaim publikasi'],
   ['hibah', 'Hibah', 'Internal dan eksternal'],
   ['sentra-ki', 'Sentra KI', 'Hak cipta, desain industri, paten'],
   ['jurnal', 'Jurnal', 'Kirim artikel, jadi reviewer'],
@@ -171,7 +171,7 @@ let nomorDicari = ''; // nomor pendaftaran yang diketik di beranda, diteruskan k
 
 const HALAMAN = {
   beranda: () => {
-    const nomor = h('input', { id: 'nomor-beranda', autocomplete: 'off', required: true, placeholder: 'IZN-2612-AB3CD' });
+    const nomor = h('input', { id: 'nomor-beranda', autocomplete: 'off', required: true, placeholder: 'PZN-2701-AB3CD' });
     return [
       h('section', { class: 'sampul' }, h('img', { src: ASAL + 'pesisir.svg', alt: 'Ilustrasi Gunung Bamega, pesisir Kotabaru, dan gedung kampus STKIP Paris Barantai' }),
         h('div', {}, h('h1', { tabindex: -1 }, 'Pusat Penelitian dan Pengabdian kepada Masyarakat'),
@@ -193,7 +193,7 @@ const HALAMAN = {
   },
 
   layanan: () => [h('section', { class: 'pita' }, kepala('Layanan', 'Pilih sesuai peran Anda. Tidak perlu akun.'),
-    h('div', { class: 'layanan' }, PINTASAN.slice(0, 2).map(([alamat, nama, teks]) => h('a', { href: '#' + alamat }, h('h2', {}, nama), h('p', {}, teks)))))],
+    h('div', { class: 'layanan' }, [...PINTASAN.slice(0, 2), ['izin-kampus', 'Pihak luar', 'Surat izin penelitian di STKIP Paris Barantai']].map(([alamat, nama, teks]) => h('a', { href: '#' + alamat }, h('h2', {}, nama), h('p', {}, teks)))))],
 
   sop: () => [h('section', { class: 'pita' }, kepala('SOP layanan', 'Alur setiap layanan P3M, dari pengajuan sampai selesai.'), h('div', {}, daftarSop()))],
 
@@ -227,7 +227,7 @@ const HALAMAN = {
 
   mahasiswa: () => halamanLayanan('mahasiswa', 'Tidak perlu akun. Isi formulir, unggah berkas, lalu simpan nomor pendaftaran.'),
 
-  dosen: () => halamanLayanan('dosen', 'Ajukan surat tugas atau klaim publikasi, lalu simpan nomor pendaftaran.'),
+  dosen: () => halamanLayanan('dosen', 'Ajukan surat permohonan izin, surat izin, surat tugas, atau klaim publikasi, lalu simpan nomor pendaftaran.'),
 
   jurnal: () => [h('section', { class: 'pita' }, kepala('Jurnal', 'Jurnal ilmiah STKIP Paris Barantai.'),
     h('div', { class: 'jurnal' }, JURNAL.map(j => h('div', {}, h('h2', {}, j.nama), h('p', {}, j.ringkas),
@@ -242,7 +242,7 @@ const HALAMAN = {
   admin: () => halamanAdmin(),
 
   status: () => {
-    const nomor = h('input', { id: 'nomor', autocomplete: 'off', required: true, placeholder: 'IZN-2612-AB3CD', value: nomorDicari || null });
+    const nomor = h('input', { id: 'nomor', autocomplete: 'off', required: true, placeholder: 'PZN-2701-AB3CD', value: nomorDicari || null });
     nomorDicari = '';
     const induk = h('input', { id: 'induk', autocomplete: 'off', required: true });
     const tombol = h('button', {}, 'Cek status');
@@ -254,6 +254,7 @@ const HALAMAN = {
       try {
         const p = await pemohon('perbaikan-buka');
         isi.replaceChildren(...halamanFormulir(FORMULIR.find(f => f.id === p.formulir), p));
+        aturBalik(isi, 'Kembali ke Cek status', () => tampilkan(true));
         scrollTo(0, 0); isi.querySelector('h1').focus({ preventScroll: true });
       } catch (g) { gagal(g); }
     };
@@ -271,7 +272,7 @@ const HALAMAN = {
       e.preventDefault();
       if (CONTOH_AKTIF) {
         const kabar = h('p', { class: 'bantuan', role: 'status' });
-        hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, 'Contoh hasil: surat izin penelitian'), siapDicetak(() => { kabar.textContent = 'Ini contoh, jadi suratnya tidak diunduh.'; }), kabar));
+        hasil.replaceChildren(h('div', { class: 'kotak' }, h('p', {}, 'Contoh hasil: surat permohonan izin penelitian'), siapDicetak(() => { kabar.textContent = 'Ini contoh, jadi suratnya tidak diunduh.'; }), kabar));
         return;
       }
       tombol.disabled = true; hasil.replaceChildren(h('p', {}, 'Memeriksa…'));
@@ -389,31 +390,82 @@ function halamanInfo(x) {
 
 // ---------- Formulir ----------
 
+// Isian anggota: satu kotak untuk tiap orang, ditambah dan dihapus dengan tombol. Nilainya satu baris per orang.
+function isianAnggota(x, umum) {
+  const daftar = h('div', {});
+  const tambah = h('button', { type: 'button', class: 'kedua', onclick: () => { buat(); atur(); daftar.lastChild.querySelector('input').focus(); } }, '+ Tambah anggota');
+  const el = h('div', { ...umum, role: 'group', 'aria-labelledby': umum.id + '-label' }, daftar, tambah);
+  const orang = () => [...daftar.children].map(k => k.medan);
+  function buat(a = {}) {
+    const nama = h('input', { maxlength: 150, autocomplete: 'off', value: a.nama || null });
+    const status = h('select', { onchange: sesuaikan }, Object.keys(NOMOR_ANGGOTA).map(s => h('option', {}, s)));
+    const labelNomor = h('b', {});
+    const nomor = h('input', { maxlength: 30, autocomplete: 'off', value: a.nomor || null });
+    status.value = a.jenis ? (a.jenis === 'NIM' ? 'Mahasiswa' : 'Dosen') : x.status;
+    function sesuaikan() { labelNomor.textContent = NOMOR_ANGGOTA[status.value]; }
+    sesuaikan();
+    const judul = h('strong', {});
+    const hapus = h('button', { type: 'button', class: 'polos', onclick: () => { kotak.remove(); atur(); tambah.focus(); } }, 'Hapus');
+    const kotak = h('div', { class: 'anggota' }, h('div', { class: 'kepala-anggota' }, judul, hapus),
+      h('label', {}, 'Status', status), h('label', {}, 'Nama lengkap', nama), h('label', {}, labelNomor, nomor));
+    kotak.medan = { nama, status, nomor }; kotak.beri = n => { judul.textContent = `Anggota (${n})`; hapus.setAttribute('aria-label', `Hapus anggota ${n}`); };
+    daftar.append(kotak);
+  }
+  function atur() {
+    [...daftar.children].forEach((k, i) => k.beri(i + 1));
+    tambah.hidden = daftar.children.length >= BATAS_ANGGOTA;
+  }
+  const bersih = m => m.value.replace(/[()]/g, '').replace(/\s+/g, ' ').trim(); // tanda kurung dipakai untuk nomor
+  Object.defineProperty(el, 'value', {
+    get: () => orang().filter(o => bersih(o.nama) || bersih(o.nomor)).map(o => `${bersih(o.nama)} (${NOMOR_ANGGOTA[o.status.value]} ${bersih(o.nomor)})`).join('\n'),
+    set: teks => { daftar.replaceChildren(); bacaAnggota(teks).slice(0, BATAS_ANGGOTA).forEach(buat); atur(); },
+  });
+  el.periksa = () => {
+    let salah = '';
+    orang().forEach((o, i) => ['nama', 'nomor'].forEach(k => {
+      const kosong = !bersih(o[k]) && (bersih(o.nama) || bersih(o.nomor));
+      kosong ? o[k].setAttribute('aria-invalid', 'true') : o[k].removeAttribute('aria-invalid');
+      if (kosong && !salah) salah = `${k === 'nama' ? 'Nama' : NOMOR_ANGGOTA[o.status.value]} anggota ${i + 1} belum diisi.`;
+    }));
+    return salah;
+  };
+  el.focus = () => (el.querySelector('[aria-invalid]') || tambah).focus();
+  atur();
+  return el;
+}
+
 // awal: isian yang sudah dipilihkan. perbaikan: data dari server saat pemohon memperbaiki permohonan yang dikembalikan.
 function halamanFormulir(f, perbaikan, awal = {}) {
   const sudahAda = x => perbaikan?.berkas.includes(x.id);
   const semua = [...IDENTITAS[f.untuk], ...f.isian];
-  const kontrol = {}, pesan = {};
+  const kontrol = {}, pesan = {}, baris = {};
+  // Isian bertanda sembunyikan baru tampil setelah pilihan yang membutuhkannya dipilih.
+  const aturTampil = () => semua.filter(x => x.wajibJika?.sembunyikan).forEach(x => {
+    baris[x.id].hidden = kontrol[x.wajibJika.id].value !== x.wajibJika.nilai;
+    if (baris[x.id].hidden) { kontrol[x.id].value = ''; periksa(x); }
+  });
   const bolehKosong = x => x.opsional && !(x.wajibJika && kontrol[x.wajibJika.id].value === x.wajibJika.nilai);
 
   function buatIsian(x) {
     const id = 'f-' + x.id;
-    const umum = { id, name: x.id, 'aria-describedby': id + '-pesan', onchange: () => periksa(x),
+    const umum = { id, name: x.id, 'aria-describedby': id + '-pesan', onchange: () => { if (x.jenis !== 'anggota' || kontrol[x.id].hasAttribute('aria-invalid')) periksa(x); aturTampil(); },
       // Pesan galat dihapus saat diketik, supaya tombol tidak bergeser tepat ketika ditekan.
       oninput: () => { if (kontrol[x.id].hasAttribute('aria-invalid')) periksa(x); } };
     kontrol[x.id] = x.jenis === 'pilih' ? h('select', umum, h('option', { value: '' }, 'Pilih'), x.pilihan.map(p => h('option', {}, p)))
       : x.jenis === 'panjang' ? h('textarea', { ...umum, maxlength: 3000 })
+      : x.jenis === 'anggota' ? isianAnggota(x, umum)
       : x.jenis === 'berkas' ? h('input', { ...umum, type: 'file', accept: x.terima })
       : h('input', { ...umum, maxlength: 300, inputmode: x.jenis === 'persen' ? 'decimal' : null, type: { email: 'email', hp: 'tel', tanggal: 'date' }[x.jenis] || 'text' });
     pesan[x.id] = h('p', { class: 'salah', id: id + '-pesan' });
     const bantuan = x.bantuan || (x.jenis === 'berkas' && `${x.terima.replaceAll('.', '').toUpperCase().split(',').join(', ')}, paling besar ${BATAS_MB} MB.`);
-    return h('div', { class: 'isian' }, h('label', { for: id }, x.label, (x.opsional || sudahAda(x)) && h('span', {}, sudahAda(x) ? ' (sudah ada, pilih hanya jika diganti)' : ` (${x.wajibJika?.teks || 'boleh kosong'})`)), bantuan && h('p', { class: 'bantuan' }, bantuan), kontrol[x.id], pesan[x.id]);
+    return baris[x.id] = h('div', { class: 'isian' }, h(x.jenis === 'anggota' ? 'p' : 'label', x.jenis === 'anggota' ? { id: id + '-label', class: 'label' } : { for: id }, x.label, (x.opsional || sudahAda(x)) && h('span', {}, sudahAda(x) ? ' (sudah ada, pilih hanya jika diganti)' : x.wajibJika?.sembunyikan ? '' : ` (${x.wajibJika?.teks || 'boleh kosong'})`)), bantuan && h('p', { class: 'bantuan' }, bantuan), kontrol[x.id], pesan[x.id]);
   }
 
   function periksa(x) {
     const el = kontrol[x.id], nilai = el.value.trim(), berkas = el.files?.[0];
     let salah = '';
-    if (!nilai) salah = bolehKosong(x) || sudahAda(x) ? '' : x.label + ' belum diisi.';
+    if (x.jenis === 'anggota') salah = el.periksa();
+    else if (!nilai) salah = bolehKosong(x) || sudahAda(x) ? '' : x.label + ' belum diisi.';
     else if (x.jenis === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nilai)) salah = 'Alamat email belum benar.';
     else if (x.jenis === 'persen' && !(/^\d{1,3}([.,]\d{1,2})?$/.test(nilai) && parseFloat(nilai.replace(',', '.')) <= 100)) salah = 'Tulis angka saja, misalnya 18 atau 18,5.';
     else if (x.jenis === 'hp' && !/^\+?[0-9 \-]{9,20}$/.test(nilai)) salah = 'Nomor WhatsApp hanya berisi angka, misalnya 081234567890.';
@@ -433,8 +485,10 @@ function halamanFormulir(f, perbaikan, awal = {}) {
   const tombol = h('button', {}, perbaikan ? 'Kirim perbaikan' : f.untuk === 'jurnal' ? 'Kirim pendaftaran' : 'Kirim permohonan');
   const kabar = h('div', { role: 'status', 'aria-live': 'polite' });
   const bagian = (judul, daftar) => daftar.length > 0 && h('fieldset', {}, h('legend', {}, judul), daftar.map(buatIsian));
-  const teksKe = { diri: bagian('Data diri', IDENTITAS[f.untuk]), data: bagian(f.untuk === 'jurnal' ? 'Data pendaftaran' : 'Data permohonan', f.isian.filter(x => x.jenis !== 'berkas')) };
+  const teksKe = { diri: bagian('Data diri', IDENTITAS[f.untuk]), data: bagian(f.untuk === 'jurnal' ? 'Data pendaftaran' : 'Data permohonan', f.isian.filter(x => x.jenis !== 'berkas')),
+    berkas: bagian('Berkas', f.isian.filter(x => x.jenis === 'berkas')) };
   Object.entries(perbaikan ? perbaikan.isian : awal).forEach(([k, v]) => { kontrol[k].value = v; });
+  aturTampil();
   let sesi = null; // terisi setelah data tersimpan, supaya unggahan yang putus dapat dilanjutkan
 
   async function serahkan(e) {
@@ -493,12 +547,11 @@ function halamanFormulir(f, perbaikan, awal = {}) {
   }
 
   return [h('section', { class: 'pita sempit' },
-    h('p', { class: 'meta' }, h('a', { href: '#' + (f.untuk === 'ki' ? 'sentra-ki' : f.untuk) }, f.untuk === 'ki' ? 'Sentra KI' : f.untuk === 'jurnal' ? 'Jurnal' : 'Layanan ' + f.untuk)),
     kepala((perbaikan ? 'Perbaiki: ' : '') + (f.kelompok === 'Klaim publikasi' ? 'Klaim ' : '') + f.nama, perbaikan ? 'Nomor pendaftaran ' + perbaikan.nomor : f.ringkas),
     perbaikan && h('div', { class: 'kotak galat' }, h('p', {}, h('strong', {}, 'Catatan P3M: '), perbaikan.catatan)),
     h('p', { style: 'margin-top:12px' }, h('strong', {}, 'Siapkan: '), f.siapkan, SOP.some(s => s.formulir.includes(f.id)) && [' ', h('a', { href: '#' + SOP.find(s => s.formulir.includes(f.id)).id }, 'Lihat alurnya')]),
     h('form', { novalidate: true, onsubmit: serahkan, oninput: () => { adaIsian = true; } },
-      teksKe.diri, teksKe.data, bagian('Berkas', f.isian.filter(x => x.jenis === 'berkas')),
+      teksKe.diri, teksKe.data, teksKe.berkas,
       h('div', { class: 'jebakan', 'aria-hidden': 'true' }, jebakan),
       h('div', { class: 'isian' }, h('label', { class: 'centang' }, setuju, 'Data yang saya isi benar, dan P3M boleh menyimpannya untuk memproses permohonan ini.'), pesanSetuju),
       tombol, kabar))];
@@ -524,6 +577,64 @@ function keBase64(file) {
   });
 }
 
+// ---------- Tombol kembali ----------
+
+// Bilah di bawah menu, tampil di semua halaman selain beranda dan tetap terlihat saat halaman digulir.
+const bilahBalik = h('div', { id: 'balik', role: 'navigation', 'aria-label': 'Kembali', hidden: true });
+isi.before(bilahBalik);
+const keBeranda = teks => h('a', { href: '#beranda' }, teks);
+let langkahBalik = null;   // cara kembali dari layar di dalam halaman, misalnya dari rincian ke daftar permohonan
+let adaLangkah = false;    // riwayat peramban sudah ditambah satu, supaya tombol kembali di HP juga berfungsi
+let alamatTampil = '';
+
+// Halaman di atasnya: [alamat, nama]. Halaman di menu utama langsung kembali ke beranda.
+function indukHalaman(alamat, f, x) {
+  const layanan = { mahasiswa: 'Layanan mahasiswa', dosen: 'Layanan dosen', ki: 'Sentra KI', jurnal: 'Jurnal' };
+  if (f?.untuk === 'umum') return ['layanan', 'Layanan'];
+  if (f) return [f.untuk === 'ki' ? 'sentra-ki' : f.untuk, layanan[f.untuk]];
+  if (['mahasiswa', 'dosen'].includes(alamat)) return ['layanan', 'Layanan'];
+  if (alamat === 'hibah-masuk') return ['hibah-internal', 'Hibah internal'];
+  if (/^hibah-/.test(alamat)) return ['hibah', 'Hibah'];
+  if (/^sop-/.test(alamat)) return ['sop', 'SOP'];
+  if (/^h-/.test(alamat)) return x ? ['hibah-' + x.Jenis.toLowerCase(), 'Hibah ' + x.Jenis.toLowerCase()] : ['hibah', 'Hibah'];
+  return /^p-/.test(alamat) ? ['pengumuman', 'Pengumuman'] : null;
+}
+
+function gambarBalik(induk) {
+  langkahBalik = null;
+  bilahBalik.hidden = alamatTampil === 'beranda';
+  bilahBalik.replaceChildren(...(induk ? [h('a', { class: 'mundur', href: '#' + induk[0] }, 'Kembali ke ' + induk[1]), keBeranda('Menu utama')]
+    : [h('a', { class: 'mundur', href: '#beranda' }, 'Kembali ke menu utama')]));
+}
+
+// Dipanggil layar di dalam halaman admin dan hibah internal. Tanpa teks, bilahnya kembali seperti semula.
+// Ditunda sebentar karena layar bisa digambar sebelum dipasang di halaman.
+function aturBalik(wadah, teks, aksi) {
+  queueMicrotask(() => {
+    if (!wadah.isConnected) return;
+    if (!teks) { gambarBalik(indukHalaman(alamatTampil)); return; }
+    langkahBalik = aksi;
+    if (!adaLangkah) { history.pushState({ dalam: true }, ''); adaLangkah = true; }
+    bilahBalik.replaceChildren(h('button', { type: 'button', class: 'mundur', onclick: () => { if (bolehPergi()) mundur(); } }, teks), keBeranda('Menu utama'));
+  });
+}
+
+function mundur() {
+  const aksi = langkahBalik;
+  langkahBalik = null; adaIsian = false;
+  aksi();
+}
+
+const bolehPergi = () => !adaIsian || confirm('Isian belum dikirim atau disimpan. Tinggalkan halaman ini?');
+
+addEventListener('popstate', () => {
+  if (!adaLangkah || (location.hash.slice(1).split('/')[0] || 'beranda') !== alamatTampil) return;
+  adaLangkah = false;
+  if (!langkahBalik) { history.back(); return; } // langkahnya sudah selesai lewat tombol lain
+  if (bolehPergi()) mundur();
+  else { history.pushState({ dalam: true }, ''); adaLangkah = true; }
+});
+
 // ---------- Pindah halaman ----------
 
 // Formulir, survei, cek status, dan halaman admin tidak digambar ulang, supaya isian yang sedang diketik tidak hilang.
@@ -540,11 +651,14 @@ function tampilkan(pindah) {
   const [alamat, ...pilihan] = (location.hash.slice(1) || 'beranda').split('/');
   if (alamat === 'isi') return;
   const f = FORMULIR.find(x => x.id === alamat);
+  if (f?.ganti) { location.replace('#' + f.ganti); return; }
   const x = info && [...info.pengumuman, ...info.hibah].find(y => y.alamat === alamat);
   const berita = /^[ph]-/.test(alamat);
   const bagian = f ? (f.untuk === 'ki' ? 'sentra-ki' : f.untuk) : x ? (alamat[0] === 'h' ? 'hibah' : 'pengumuman') : alamat.replace(/^(hibah|sop)-.*/, '$1');
-  const menu = ['mahasiswa', 'dosen'].includes(bagian) ? 'layanan' : bagian;
+  const menu = ['mahasiswa', 'dosen', 'umum'].includes(bagian) ? 'layanan' : bagian;
   adaIsian = false;
+  if (pindah) adaLangkah = false;
+  alamatTampil = alamat;
   bukaMenu(false);
   document.getElementById('wa').hidden = alamat === 'admin';
   document.getElementById('slogan-logo')?.toggleAttribute('hidden', alamat === 'beranda'); // di beranda slogannya sudah besar; index.html lama belum memilikinya
@@ -555,7 +669,8 @@ function tampilkan(pindah) {
     : SOP.some(s => s.id === alamat) ? halamanSop(SOP.find(s => s.id === alamat))
     : [h('section', { class: 'pita sempit' }, berita && !info && !galatInfo ? h('p', { role: 'status' }, 'Memuat informasi…')
       : h('div', {}, h('h1', { tabindex: -1 }, 'Halaman tidak ditemukan'), h('p', { class: 'pengantar' }, 'Informasi ini mungkin sudah diturunkan. ', h('a', { href: '#beranda' }, 'Kembali ke beranda'))))]).flat());
-  document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + menu ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  gambarBalik(indukHalaman(alamat, f, x));
+  document.querySelectorAll('#menu a').forEach(a => a.getAttribute('href') === '#' + menu ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const judul = isi.querySelector('h1');
   document.title = (alamat === 'beranda' || !judul ? '' : judul.textContent + ' | ') + 'P3M STKIP Paris Barantai';
   if (pindah) { scrollTo(0, 0); judul?.focus({ preventScroll: true }); }
@@ -565,7 +680,13 @@ tombolMenu.addEventListener('click', () => bukaMenu(tombolMenu.getAttribute('ari
 document.getElementById('tanda-contoh').hidden = !CONTOH_AKTIF;
 addEventListener('hashchange', () => tampilkan(true));
 // Tautan ke halaman yang alamatnya sama tidak memicu hashchange, misalnya "Cek status" setelah mengirim perbaikan.
-addEventListener('click', e => { if (e.target.closest('a')?.getAttribute('href') === location.hash && location.hash !== '#isi') tampilkan(true); });
+addEventListener('click', e => {
+  const tujuan = e.target.closest('a')?.getAttribute('href');
+  if (!tujuan?.startsWith('#') || tujuan === '#isi') return;
+  if (!bolehPergi()) { e.preventDefault(); return; }
+  adaIsian = false;
+  if (tujuan === location.hash) tampilkan(true);
+});
 addEventListener('beforeunload', e => { if (adaIsian) e.preventDefault(); });
 tampilkan();
 muatInfo().then(gambarUlang);

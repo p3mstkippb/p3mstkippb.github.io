@@ -57,6 +57,7 @@ function halamanAdmin() {
 
 function ganti(wadah, ...anak) {
   wadah.replaceChildren(...anak.flat(Infinity).filter(Boolean));
+  aturBalik(wadah);
   const judul = wadah.querySelector('h1');
   if (judul && wadah.isConnected) { scrollTo(0, 0); judul.focus({ preventScroll: true }); }
 }
@@ -248,6 +249,7 @@ function tampilIsian(wadah, draf) {
       if (salah) { kabar.replaceChildren(kotakGalat({ pesan: salah })); return; }
       jalankan({ aksi: 'admin-simpan' }, kontrol.Tampil.checked ? 'Sudah disimpan dan tampil di website.' : 'Sudah disimpan, tetapi belum ditampilkan di website.');
     } }, isian, h('div', { class: 'jajar' }, simpan, batal, hapus)), kabar);
+  aturBalik(wadah, 'Kembali ke daftar ' + b.nama.toLowerCase(), () => { selesaiEdit(); admin.bagian = draf.bagian; tampilDaftarAtauMuat(); });
 }
 
 // ---------- Permohonan ----------
@@ -395,8 +397,7 @@ function tampilRincian(wadah, r, pesan, emailTerkirim) {
     } }, h('div', { class: 'isian' }, isian), h('button', {}, tombol)));
   }
 
-  ganti(wadah, h('p', { class: 'meta' }, h('button', { type: 'button', class: 'polos', onclick: () => muatPermohonan(wadah) }, 'Kembali ke daftar')),
-    kepala(r.layanan, `${r.nomor}, dikirim ${r.waktu} WITA`),
+  ganti(wadah, kepala(r.layanan, `${r.nomor}, dikirim ${r.waktu} WITA`),
     pesan && h('div', { class: 'kotak', role: 'status' }, h('p', {}, pesan)),
     tombolWa(r, emailTerkirim),
     h('dl', {}, [['Status', r.status], r.catatan && ['Catatan untuk pemohon', r.catatan], r.nomorSurat && ['Nomor surat', r.nomorSurat],
@@ -406,6 +407,7 @@ function tampilRincian(wadah, r, pesan, emailTerkirim) {
       ...r.isian.map(x => [x.label, x.nilai ? (x.berkas ? tautanAman(x.nilai, 'Buka berkas') : x.nilai) : '-'])].filter(Boolean).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
     r.isian.some(x => x.berkas) && h('p', { class: 'bantuan' }, 'Berkas dan draf hanya terbuka jika peramban ini masuk dengan akun Google P3M.'),
     boleh.length && h('h2', { style: 'margin:32px auto 14px' }, 'Tindakan'), boleh.map(k => bagian[k]()), kabar);
+  aturBalik(wadah, 'Kembali ke daftar permohonan', () => muatPermohonan(wadah));
 }
 
 // ---------- Jurnal ----------

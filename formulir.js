@@ -1,6 +1,6 @@
 // Daftar layanan P3M. Isi berkas ini harus SAMA dengan Formulir.gs di Google Apps Script:
 // website memakainya untuk menampilkan formulir, Apps Script memakainya untuk memeriksa kiriman.
-// Jenis isian: teks, email, hp, tanggal, persen, pilih, panjang, berkas.
+// Jenis isian: teks, email, hp, tanggal, persen, pilih, panjang, anggota, berkas.
 
 const PRODI = ['Pendidikan Matematika', 'Pendidikan Bahasa dan Sastra Indonesia', 'Pendidikan Jasmani, Kesehatan, dan Rekreasi'];
 const PDF = '.pdf', NASKAH = '.pdf,.doc,.docx', BUKTI = '.pdf,.jpg,.jpeg,.png';
@@ -39,6 +39,15 @@ IDENTITAS.ki = [
   { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
 ];
 
+IDENTITAS.umum = [
+  { id: 'nama', label: 'Nama lengkap', jenis: 'teks' },
+  { id: 'status_pemohon', label: 'Anda sebagai', jenis: 'pilih', pilihan: ['Mahasiswa STKIP Paris Barantai', 'Dosen STKIP Paris Barantai', 'Pihak luar'] },
+  { id: 'nomor_induk', label: 'Nomor identitas', jenis: 'teks', bantuan: 'NIM, NIDN, NUPTK, atau NIP. Nomor ini dicetak di surat dan dipakai untuk mengecek status.' },
+  { id: 'instansi', label: 'Program studi atau asal instansi', jenis: 'teks', bantuan: 'Pihak luar menulis nama kampus, sekolah, atau lembaganya.' },
+  { id: 'email', label: 'Email', jenis: 'email' },
+  { id: 'hp', label: 'Nomor WhatsApp', jenis: 'hp' },
+];
+
 // Pendaftaran reviewer dan editor dibuka atau ditutup admin lewat halaman admin website.
 const JURNAL = [
   { id: 'penelitian', nama: 'Jurnal penelitian', ringkas: 'Cendekia: Jurnal Ilmiah Pendidikan. Terbit setiap Maret dan September.', alamat: 'https://ejurnal.stkip-pb.ac.id/index.php/cendekia' },
@@ -53,16 +62,54 @@ const AKUN_ILMIAH = [
   { id: 'orcid', label: 'ORCID', jenis: 'teks', opsional: true, bantuan: 'Misalnya 0000-0000-0000-0000.' },
 ];
 
-const KEGIATAN = [
-  { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
-  { id: 'lokasi', label: 'Lokasi atau mitra', jenis: 'teks' },
+// Keperluan sama untuk mahasiswa dan dosen. kalimat: lanjutan kata "Dalam rangka" di surat.
+// Jika memilih Lainnya, yang dicetak di surat adalah isian "Keperluan lainnya".
+const keperluan = (jenis, label) => [
+  { id: 'keperluan', label, jenis: 'pilih', pilihan: ['Tugas akhir (skripsi)', 'Proyek mata kuliah', 'Joint research atau kolaborasi', 'Lainnya'],
+    kalimat: { 'Tugas akhir (skripsi)': 'penyelesaian tugas akhir (skripsi)', 'Proyek mata kuliah': 'pelaksanaan proyek mata kuliah', 'Joint research atau kolaborasi': 'pelaksanaan joint research atau kolaborasi' } },
+  { id: 'keperluan_lain', label: 'Keperluan lainnya', jenis: 'teks', opsional: true, bantuan: `Tulis sendiri, misalnya karena mendapat pendanaan dari luar. Contoh: ${jenis} yang didanai Dinas Pendidikan. Tulisan ini dicetak di surat.`,
+    wajibJika: { id: 'keperluan', nilai: 'Lainnya', teks: 'wajib jika memilih Lainnya', sembunyikan: true } },
+];
+const KEPERLUAN_PENELITIAN = keperluan('penelitian', 'Keperluan penelitian');
+const KEPERLUAN_KEGIATAN = keperluan('pengabdian', 'Keperluan kegiatan');
+
+// Anggota diisi satu per satu, lalu disimpan satu baris per orang: "Nama (NIM 123)".
+const BATAS_ANGGOTA = 5; // belum termasuk ketua, yaitu pemohon
+const NOMOR_ANGGOTA = { Dosen: 'NIDN/NUPTK', Mahasiswa: 'NIM' };
+const anggotaTim = status => ({ id: 'anggota', label: 'Anggota tim', jenis: 'anggota', opsional: true, status,
+  bantuan: `Anda tercatat sebagai ketua, jadi tidak perlu ditulis lagi. Paling banyak ${BATAS_ANGGOTA} anggota.` });
+
+// Data lama ditulis bebas, jadi nomor dan jenisnya dicari sebisanya.
+function bacaAnggota(teks) {
+  return String(teks || '').split('\n').map(b => b.trim()).filter(b => b && b !== '-').map(b => {
+    const rapi = /^(.*\S)\s*\((NIDN\/NUPTK|NIDN|NUPTK|NIM)\s+([^()]+)\)$/.exec(b);
+    if (rapi) return { nama: rapi[1], jenis: rapi[2], nomor: rapi[3].trim() };
+    const bebas = /^(?:\d{1,2}[.)]\s+)?(.*?)[\s,;:(\-]*(?:(NIDN\/NUPTK|NIDN|NUPTK|NIM)[.:]?)?[\s:]*(\d{5,})\)?$/i.exec(b);
+    return bebas && bebas[1] ? { nama: bebas[1], jenis: (bebas[2] || '').toUpperCase(), nomor: bebas[3] } : { nama: b.replace(/^\d{1,2}[.)]\s+/, ''), jenis: '', nomor: '' };
+  });
+}
+
+const WAKTU = [
   { id: 'mulai', label: 'Tanggal mulai', jenis: 'tanggal' },
   { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
-  { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM atau NIDN.' },
 ];
-
-const KEPERLUAN_PENELITIAN = { id: 'keperluan', label: 'Keperluan penelitian', jenis: 'pilih', pilihan: ['Tugas akhir/skripsi', 'Proyek mata kuliah', 'Mini riset', 'Joint research', 'Hibah kompetitif nasional'] };
-const KEPERLUAN_KEGIATAN = { id: 'keperluan', label: 'Keperluan kegiatan', jenis: 'pilih', pilihan: ['Proyek mata kuliah', 'Volunteer', 'Hibah kompetitif'] };
+const kegiatan = status => [
+  { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
+  { id: 'lokasi', label: 'Lokasi atau mitra', jenis: 'teks' },
+  ...WAKTU, anggotaTim(status),
+];
+const IZIN_PENELITIAN = [
+  { id: 'judul', label: 'Judul penelitian', jenis: 'panjang' },
+  { id: 'lokasi', label: 'Tempat penelitian', jenis: 'teks', bantuan: 'Nama sekolah atau lembaga.' },
+  { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala SMP Negeri 1 Kotabaru.' },
+  ...WAKTU,
+];
+const IZIN_PKM = [
+  { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
+  { id: 'lokasi', label: 'Lokasi atau mitra', jenis: 'teks', bantuan: 'Nama sekolah, desa, atau lembaga mitra.' },
+  { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala Desa.' },
+  ...WAKTU,
+];
 
 const PENULIS = [
   { id: 'peran', label: 'Peran Anda', jenis: 'pilih', pilihan: ['Penulis pertama', 'Penulis korespondensi', 'Penulis pertama dan korespondensi', 'Penulis anggota'] },
@@ -103,6 +150,8 @@ const FORMAT_BERKAS = [
   { id: 'ki-pengalihan-paten', untuk: 'ki-paten', nama: 'Surat pengalihan hak atas invensi' },
 ];
 
+// juga: halaman layanan lain yang ikut menampilkan formulir ini.
+// ganti: layanan ini sudah ditutup dan alamatnya dialihkan ke formulir pengganti. Permohonan lamanya tetap bisa diproses admin.
 const FORMULIR = [
   {
     id: 'ki-hak-cipta', kode: 'HCP', untuk: 'ki', kelompok: 'Sentra KI', nama: 'Hak cipta',
@@ -145,56 +194,108 @@ const FORMULIR = [
     ],
   },
   {
-    id: 'izin-penelitian', kode: 'IZN', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin penelitian',
-    ringkas: 'Untuk skripsi, proyek mata kuliah, mini riset, joint research, dan hibah kompetitif nasional.',
+    id: 'permohonan-izin-penelitian', kode: 'PZN', untuk: 'mahasiswa', kelompok: 'Surat permohonan izin', nama: 'Surat permohonan izin penelitian',
+    ringkas: 'Untuk meminta izin kepada sekolah atau lembaga tempat Anda meneliti.',
     siapkan: 'Proposal penelitian dalam PDF. Surat pengantar ketua program studi dilampirkan jika ada.',
-    surat: 'Surat Izin Penelitian',
+    surat: 'Surat Permohonan Izin Penelitian',
     isian: [
-      KEPERLUAN_PENELITIAN,
-      { id: 'judul', label: 'Judul penelitian', jenis: 'panjang' },
-      { id: 'lokasi', label: 'Tempat penelitian', jenis: 'teks', bantuan: 'Nama sekolah atau lembaga.' },
-      { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala SMP Negeri 1 Kotabaru.' },
-      { id: 'mulai', label: 'Tanggal mulai', jenis: 'tanggal' },
-      { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
+      ...KEPERLUAN_PENELITIAN, ...IZIN_PENELITIAN,
       { id: 'pembimbing', label: 'Dosen pembimbing atau pengampu', jenis: 'panjang' },
-      { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM.' },
+      anggotaTim('Mahasiswa'),
       { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF, opsional: true },
       { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF },
     ],
   },
   {
-    id: 'izin-pkm', kode: 'IPM', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin PkM',
-    ringkas: 'Untuk meminta persetujuan mitra sebelum pengabdian kepada masyarakat dilaksanakan.',
+    id: 'permohonan-izin-pkm', kode: 'PPM', untuk: 'mahasiswa', kelompok: 'Surat permohonan izin', nama: 'Surat permohonan izin PkM',
+    ringkas: 'Untuk meminta izin kepada mitra tempat pengabdian kepada masyarakat dilaksanakan.',
     siapkan: 'Proposal kegiatan dalam PDF. Surat pengantar ketua program studi dilampirkan jika ada.',
-    surat: 'Surat Izin PkM',
+    surat: 'Surat Permohonan Izin PkM',
     isian: [
-      KEPERLUAN_KEGIATAN,
-      { id: 'judul', label: 'Judul kegiatan', jenis: 'panjang' },
-      { id: 'lokasi', label: 'Lokasi atau mitra', jenis: 'teks', bantuan: 'Nama sekolah, desa, atau lembaga mitra.' },
-      { id: 'tujuan', label: 'Surat ditujukan kepada', jenis: 'teks', bantuan: 'Jabatan penerima surat, misalnya Kepala Desa.' },
-      { id: 'mulai', label: 'Tanggal mulai', jenis: 'tanggal' },
-      { id: 'selesai', label: 'Tanggal selesai', jenis: 'tanggal' },
+      ...KEPERLUAN_KEGIATAN, ...IZIN_PKM,
       { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
-      { id: 'anggota', label: 'Anggota tim', jenis: 'panjang', opsional: true, bantuan: 'Satu nama per baris, beserta NIM.' },
+      anggotaTim('Mahasiswa'),
       { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF, opsional: true },
       { id: 'proposal', label: 'Proposal kegiatan', jenis: 'berkas', terima: PDF },
     ],
   },
   {
+    id: 'permohonan-izin-penelitian-dosen', kode: 'PZD', untuk: 'dosen', kelompok: 'Surat permohonan izin', nama: 'Surat permohonan izin penelitian',
+    ringkas: 'Untuk meminta izin kepada sekolah atau lembaga tempat Anda meneliti.',
+    siapkan: 'Proposal penelitian dalam PDF, jika ada.',
+    surat: 'Surat Permohonan Izin Penelitian',
+    isian: [
+      ...KEPERLUAN_PENELITIAN, ...IZIN_PENELITIAN,
+      anggotaTim('Dosen'),
+      { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF, opsional: true },
+    ],
+  },
+  {
+    id: 'permohonan-izin-pkm-dosen', kode: 'PPD', untuk: 'dosen', kelompok: 'Surat permohonan izin', nama: 'Surat permohonan izin PkM',
+    ringkas: 'Untuk meminta izin kepada mitra tempat pengabdian kepada masyarakat dilaksanakan.',
+    siapkan: 'Proposal kegiatan dalam PDF, jika ada.',
+    surat: 'Surat Permohonan Izin PkM',
+    isian: [
+      ...KEPERLUAN_KEGIATAN, ...IZIN_PKM,
+      anggotaTim('Dosen'),
+      { id: 'proposal', label: 'Proposal kegiatan', jenis: 'berkas', terima: PDF, opsional: true },
+    ],
+  },
+  {
+    id: 'izin-penelitian', ganti: 'permohonan-izin-penelitian', kode: 'IZN', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin penelitian',
+    ringkas: 'Izin dari P3M untuk melaksanakan penelitian.',
+    siapkan: 'Proposal penelitian dalam PDF. Surat pengantar ketua program studi dilampirkan jika ada.',
+    surat: 'Surat Izin Penelitian',
+    isian: [
+      ...KEPERLUAN_PENELITIAN, ...IZIN_PENELITIAN,
+      { id: 'pembimbing', label: 'Dosen pembimbing atau pengampu', jenis: 'panjang' },
+      anggotaTim('Mahasiswa'),
+      { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF, opsional: true },
+      { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF },
+    ],
+  },
+  {
+    id: 'izin-pkm', ganti: 'permohonan-izin-pkm', kode: 'IPM', untuk: 'mahasiswa', kelompok: 'Surat izin', nama: 'Surat izin PkM',
+    ringkas: 'Izin dari P3M untuk melaksanakan pengabdian kepada masyarakat.',
+    siapkan: 'Proposal kegiatan dalam PDF. Surat pengantar ketua program studi dilampirkan jika ada.',
+    surat: 'Surat Izin PkM',
+    isian: [
+      ...KEPERLUAN_KEGIATAN, ...IZIN_PKM,
+      { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
+      anggotaTim('Mahasiswa'),
+      { id: 'pengantar', label: 'Surat pengantar ketua program studi', jenis: 'berkas', terima: PDF, opsional: true },
+      { id: 'proposal', label: 'Proposal kegiatan', jenis: 'berkas', terima: PDF },
+    ],
+  },
+  {
+    id: 'izin-kampus', kode: 'IZK', untuk: 'umum', juga: ['mahasiswa', 'dosen'], kelompok: 'Surat izin', nama: 'Surat izin penelitian di STKIP Paris Barantai',
+    ringkas: 'Untuk mahasiswa, dosen, atau pihak luar yang meneliti di kampus STKIP Paris Barantai.',
+    siapkan: 'Proposal penelitian dalam PDF. Pihak luar juga menyiapkan surat pengantar dari instansinya.',
+    surat: 'Surat Izin Penelitian',
+    isian: [
+      ...KEPERLUAN_PENELITIAN,
+      { id: 'judul', label: 'Judul penelitian', jenis: 'panjang' },
+      { id: 'lokasi', label: 'Bagian kampus yang diteliti', jenis: 'teks', bantuan: 'Misalnya Program Studi Pendidikan Matematika atau perpustakaan.' },
+      ...WAKTU, anggotaTim('Mahasiswa'),
+      { id: 'pengantar', label: 'Surat pengantar instansi', jenis: 'berkas', terima: PDF, opsional: true, wajibJika: { id: 'status_pemohon', nilai: 'Pihak luar', teks: 'wajib untuk pihak luar', sembunyikan: true } },
+      { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF },
+    ],
+  },
+  {
     id: 'tugas-penelitian-mahasiswa', kode: 'TPN', untuk: 'mahasiswa', kelompok: 'Surat tugas', nama: 'Surat tugas penelitian',
-    ringkas: 'Untuk skripsi, proyek mata kuliah, mini riset, joint research, dan hibah kompetitif nasional.',
+    ringkas: 'Diajukan setelah mendapat izin dari tempat penelitian.',
     siapkan: 'Proposal penelitian, jika ada.',
     surat: 'Surat Tugas Penelitian',
-    isian: [KEPERLUAN_PENELITIAN, ...KEGIATAN,
+    isian: [...KEPERLUAN_PENELITIAN, ...kegiatan('Mahasiswa'),
       { id: 'pembimbing', label: 'Dosen pembimbing atau pengampu', jenis: 'panjang' },
       { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF, opsional: true }],
   },
   {
     id: 'tugas-pkm-mahasiswa', kode: 'TPM', untuk: 'mahasiswa', kelompok: 'Surat tugas', nama: 'Surat tugas PkM',
-    ringkas: 'Untuk proyek mata kuliah, volunteer, dan hibah kompetitif.',
+    ringkas: 'Diajukan setelah mendapat izin dari mitra.',
     siapkan: 'Proposal atau undangan kegiatan, jika ada.',
     surat: 'Surat Tugas PkM',
-    isian: [KEPERLUAN_KEGIATAN, ...KEGIATAN,
+    isian: [...KEPERLUAN_KEGIATAN, ...kegiatan('Mahasiswa'),
       { id: 'pembimbing', label: 'Dosen pendamping', jenis: 'teks' },
       { id: 'proposal', label: 'Proposal atau undangan kegiatan', jenis: 'berkas', terima: BUKTI, opsional: true }],
   },
@@ -231,19 +332,19 @@ const FORMULIR = [
   },
   {
     id: 'tugas-penelitian-dosen', kode: 'TPD', untuk: 'dosen', kelompok: 'Surat tugas', nama: 'Surat tugas penelitian',
-    ringkas: 'Untuk penelitian mandiri, kolaborasi, atau yang didanai hibah.',
+    ringkas: 'Diajukan setelah mendapat izin dari tempat penelitian.',
     siapkan: 'Proposal penelitian, jika ada.',
     surat: 'Surat Tugas Penelitian',
-    isian: [...KEGIATAN,
+    isian: [...kegiatan('Dosen'),
       { id: 'dana', label: 'Sumber dana', jenis: 'pilih', pilihan: ['Mandiri', 'Internal kampus', 'Hibah kementerian', 'Mitra atau lembaga lain'] },
       { id: 'proposal', label: 'Proposal penelitian', jenis: 'berkas', terima: PDF, opsional: true }],
   },
   {
     id: 'tugas-pkm-dosen', kode: 'TKD', untuk: 'dosen', kelompok: 'Surat tugas', nama: 'Surat tugas PkM',
-    ringkas: 'Untuk kegiatan pengabdian kepada masyarakat.',
+    ringkas: 'Diajukan setelah mendapat izin dari mitra.',
     siapkan: 'Proposal atau undangan mitra, jika ada.',
     surat: 'Surat Tugas PkM',
-    isian: [...KEGIATAN,
+    isian: [...kegiatan('Dosen'),
       { id: 'dana', label: 'Sumber dana', jenis: 'pilih', pilihan: ['Mandiri', 'Internal kampus', 'Hibah kementerian', 'Mitra atau lembaga lain'] },
       { id: 'proposal', label: 'Proposal atau undangan mitra', jenis: 'berkas', terima: BUKTI, opsional: true }],
   },

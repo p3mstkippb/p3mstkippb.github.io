@@ -31,6 +31,14 @@ nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
 nav a[aria-current] { color: var(--maroon); font-weight: 600; box-shadow: inset 0 -3px var(--emas); }
 #tombol-menu { display: none; min-height: 44px; padding: 6px 18px; }
 
+/* Bilah kembali: menempel di atas layar saat halaman digulir. */
+#balik { display: flex; align-items: center; position: sticky; top: 0; z-index: 4; justify-content: space-between; gap: 8px 20px; margin: 0; padding: 7px var(--tepi); background: var(--krem); box-shadow: 0 1px 3px #3d0a1533; }
+#balik :is(a, button) { display: inline-flex; align-items: center; justify-content: flex-start; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--maroon); text-decoration: none; font: 600 15px/1.3 Lexend, system-ui, sans-serif; text-align: left; }
+#balik :is(a, button):hover { background: none; color: var(--tua); text-decoration: underline; text-underline-offset: 5px; }
+#balik .mundur { padding-right: 18px; }
+#balik .mundur::before { content: "\2190"; margin-right: 10px; font-size: 20px; line-height: 1; }
+#balik > :last-child:not(.mundur) { flex: none; }
+
 .pita { padding: var(--pita) var(--sisi); }
 .pita > *, footer > div { max-width: 1120px; margin-inline: auto; }
 .sampul { position: relative; display: grid; align-items: center; min-height: 470px; padding: 40px var(--sisi) 96px; background: var(--tua); color: #fff; overflow: hidden; }
@@ -73,11 +81,8 @@ footer .slogan { width: min(270px, 100% - 28px); margin-top: 14px; }
 .cek-cepat button { flex: 0 1 auto; }
 
 /* Judul halaman selebar layar: latarnya dilebarkan ke kiri dan kanan dengan border-image. */
-.judul-halaman, .meta:has(+ .judul-halaman) { border-image: linear-gradient(var(--maroon), var(--maroon)) fill 0 / 0 / 0 100vmax; color: #fff; }
+.judul-halaman { border-image: linear-gradient(var(--maroon), var(--maroon)) fill 0 / 0 / 0 100vmax; color: #fff; }
 .judul-halaman { margin-block: calc(-1 * var(--pita)) 28px; padding-block: 34px 32px; }
-.meta:has(+ .judul-halaman) { margin-top: calc(-1 * var(--pita)); padding-top: 24px; color: var(--krem); }
-.meta + .judul-halaman { margin-top: -1px; padding-top: 8px; }
-.meta:has(+ .judul-halaman) :is(a, button) { color: #f0cf7a; }
 .judul-halaman .pengantar { color: var(--krem); }
 .judul-halaman h1 { font-size: clamp(28px, 3.6vw, 42px); }
 
@@ -123,8 +128,8 @@ form { margin-top: 28px !important; }
 fieldset { border: 0; padding: 0; margin: 0 0 32px; }
 legend { font-weight: 700; font-size: 20px; padding: 0; margin-bottom: 14px; }
 .isian { margin-bottom: 18px; }
-label { display: block; font-weight: 500; margin-bottom: 6px; }
-label span, .bantuan { color: var(--redup); font-weight: 400; font-size: 14px; }
+label, .label { display: block; font-weight: 500; margin-bottom: 6px; }
+label span, .label span, .bantuan { color: var(--redup); font-weight: 400; font-size: 14px; }
 .bantuan { margin-bottom: 6px; }
 input, select, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #96786a; border-radius: 6px; background: #fff; color: var(--tinta); font: 16px/1.5 Lexend, system-ui, sans-serif; }
 textarea { min-height: 92px; resize: vertical; }
@@ -132,6 +137,12 @@ input[aria-invalid], select[aria-invalid], textarea[aria-invalid] { border: 2px 
 .salah { color: var(--merah); font-size: 14px; margin-top: 4px; }
 .centang { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; }
 .centang input { width: 24px; min-height: 24px; height: 24px; flex: none; margin: 0; }
+.anggota { display: grid; grid-template-columns: 1.1fr 2fr 1.3fr; gap: 10px 12px; margin-bottom: 12px; padding: 14px 16px 16px; background: #fff; border: 1px solid var(--garis); border-radius: 8px; }
+.anggota label { margin: 0; font-size: 15px; }
+.anggota b { font-weight: 500; }
+.anggota :is(input, select) { margin-top: 4px; }
+.kepala-anggota { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+@media (max-width: 560px) { .anggota { grid-template-columns: 1fr; } }
 .jebakan { position: absolute; left: -9999px; }
 .kotak { background: #fff; border: 2px solid var(--maroon); border-radius: 8px; padding: 20px; margin-top: 24px; }
 .kotak.galat { border-color: var(--merah); }
